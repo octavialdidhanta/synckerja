@@ -27,6 +27,8 @@ export interface ShotJob {
   lokasi: string;
   arsip: boolean;
   tetap: boolean;
+  /** How the job is recorded. Missing on older jobs, which stay UGC. */
+  rekam: "ugc" | "cinematic";
   shots: Shot[];
 }
 
@@ -46,6 +48,7 @@ export function parseShotJob(externalId: string, doc: Doc): ShotJob {
     lokasi: str(doc.lokasi),
     arsip: doc.arsip === true,
     tetap: doc.tetap === true,
+    rekam: doc.rekam === "cinematic" ? "cinematic" : "ugc",
     shots: shots.map((s, i) => {
       const a = Number(s.angle);
       return {

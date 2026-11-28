@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildLocations, buildMenus } from "../library/libraryData";
 import { allPhotos, buildFlowPrompt, defaultSelection, ftag, productPhotos, starterSelection } from "./buildFlowPrompt";
+import { CINEMATIC_VISUAL, type Tone } from "../referensi/tone";
 import { draftFromShot } from "./shotDraft";
 import { missingMenus, parseShotJob, splitJobs } from "./shotData";
 
@@ -242,5 +243,51 @@ describe("starter selection for a shot without fotos", () => {
     });
     expect([...(draftFromShot(job, job.shots[0], menus, [loc2]).sel ?? [])]).toEqual(["foto/sup_foto1.png", "foto/lorong.jpg"]);
     expect([...(draftFromShot(job, job.shots[1], menus, [loc2]).sel ?? [])]).toEqual(["foto/dinding.jpg"]);
+    expect(job.rekam).toBe("ugc");
+  });
+});
+
+const tone: Tone = {
+  sumber: "r4",
+  at: 3.2,
+  ugc: "warm practical light, filmic highlight",
+  cine: "warm tungsten, amber highlights, muted teal shadows, filmic highlight roll-off",
+  jaga: "Keep the food colors true to the reference photos.",
+  aksen: "#C45A2A",
+  swatches: [{ nama: "Amber", hex: "#C45A2A" }],
+  measured: true,
+};
+
+describe("buildFlowPrompt color", () => {
+  const base = {
+    fields,
+    menus: [menus[0]],
+    loc,
+    refs: [] as ReturnType<typeof allPhotos>,
+    action: "Lift a bone.",
+    talk: "diam" as const,
+    angles: 1 as const,
+    curArea: "",
+    allMenus: menus,
+    tone,
+  };
+
+  it("keeps UGC capture and drops movie-grade words from the color line", () => {
+    const r = buildFlowPrompt({ ...base, capture: "ugc" });
+    expect(r.text).toContain("## 4. Visual Style\nUGC look.");
+    expect(r.text).toContain("## 5. Color\nwarm practical light, highlight");
+    expect(r.text).toContain("warm practical light, highlight");
+    expect(r.text).toContain(tone.jaga);
+    expect(r.text).not.toContain("filmic");
+    expect(r.text).not.toContain("@look_");
+    expect(r.text).not.toContain(CINEMATIC_VISUAL);
+  });
+
+  it("switches a cinematic job to the film line and asks for the look frame", () => {
+    const r = buildFlowPrompt({ ...base, capture: "cinematic" });
+    expect(r.text).toContain(CINEMATIC_VISUAL);
+    expect(r.text).toContain(tone.cine);
+    expect(r.text).toContain("Attach @look_r4.jpg");
+    expect(r.text).not.toContain("UGC look.");
   });
 });

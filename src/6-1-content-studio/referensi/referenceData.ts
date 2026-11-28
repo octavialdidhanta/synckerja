@@ -1,4 +1,5 @@
 /** Reference videos from catalog_references.document (the original referensi.json), same shape as katalog.html REF. */
+import { parseToneDocument, type Tone } from "./tone";
 
 export interface RefSegment {
   a: number;
@@ -52,6 +53,8 @@ export interface Reference {
   editing: string[];
   beats: RefBeat[];
   mg: RefMotion[];
+  /** Null until Claude writes a tone object on the document. */
+  tone: Tone | null;
 }
 
 /** Roles of a visual, in katalog.html PERAN order. */
@@ -126,6 +129,7 @@ export function parseReference(externalId: string, doc: Doc): Reference {
         samplePath: path(x.sample_storage_path),
       };
     }),
+    tone: parseToneDocument(doc.tone, externalId),
   };
 }
 
