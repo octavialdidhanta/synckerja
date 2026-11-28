@@ -18,6 +18,7 @@ import {
   type ViewMode,
 } from "./footageRows";
 import { useFootageData } from "./useFootageData";
+import { loopSeekTo } from "../referensi/ReferenceDetail";
 import { useFootageBan, useFootageTagCheck } from "./useFootageBan";
 import { useFootageHide, type HiddenClip } from "./useFootageHide";
 import { useOrgBootstrapPending } from "@/shared/auth/hooks/useOrgBootstrapPending";
@@ -259,6 +260,16 @@ export function FootageTab({ headLeft }: Props) {
   );
 }
 
+const CARD_KIND: Record<string, string> = {
+  produk: "Produk",
+  orang: "Ada orang",
+  suasana: "Suasana",
+  lokasi: "Lokasi",
+  draft: "Draft",
+  grafis: "Grafis",
+  berita: "Berita",
+};
+
 function Card({
   d,
   view,
@@ -274,7 +285,38 @@ function Card({
 }) {
   const n = usageCount(d, view);
   const tm = d.img ? "🖼 gambar" : view === "scene" ? `${fmt(d.a)}–${fmt(d.b)}s` : "klip";
+  const title = view === "scene" ? d.isi : d.klip;
+  const place = !d.lok || d.lok === "?" ? "Belum jelas" : d.lok;
+  const kind = CARD_KIND[d.jenis] ?? NM.jenis[d.jenis] ?? d.jenis;
   const tagLabel = (key: string) => tagDefs.find((t) => t.key === key)?.label ?? key.replace(/_/g, " ");
+  const warn = (key: string) => key === "watermark_ui" || key === "wm";
+  const facts: { key: string; text: string; tone: "w" | "dim" | "" }[] = [];
+  const flags: { key: string; text: string; tone: "w" | "dim" | "" }[] = [];
+  for (const [key, val] of Object.entries(d.tags)) {
+    if (val !== true && val !== "ya" && val !== "true") {
+      if (key === "lengkuas" && (val === false || val === "tidak")) facts.push({ key, text: "tanpa lengkuas", tone: "dim" });
+      else if (typeof val === "string" && val && val !== "tidak" && val !== "false") facts.push({ key, text: `${tagLabel(key)}: ${val}`, tone: "" });
+      continue;
+    }
+    const text =
+      key === "hijab" ? "ada hijab" : key === "watermark_ui" ? "watermark/UI" : key === "meja_biru" ? "meja biru" : tagLabel(key).toLowerCase();
+    const chip = { key, text, tone: warn(key) ? "w" as const : "" as const };
+    if (warn(key)) flags.push(chip);
+    else facts.push(chip);
+  }
+  const tagScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = tagScroll.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      el.scrollLeft += event.deltaY || event.deltaX;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [place, kind, facts.length, flags.length]);
   return (
     <div className={"c" + (d.ban ? " ban" : "")} onClick={() => onOpen(d, view === "scene")}>
       {thumb ? <img loading="lazy" src={thumb} alt="" /> : <div className="noimg">tanpa thumbnail</div>}
@@ -287,37 +329,33 @@ function Card({
         </span>
       ) : null}
       <div className="b">
-        <div className="s">{view === "scene" ? d.isi : d.klip}</div>
-        <div className="tg">
-          <i>{d.lok}</i>
-          <i>{NM.jenis[d.jenis] ?? d.jenis}</i>
-          {Object.entries(d.tags).map(([key, val]) => {
-            if (val !== true && val !== "ya" && val !== "true") {
-              if (key === "lengkuas" && (val === false || val === "tidak")) return <i key={key}>tanpa lengkuas</i>;
-              if (typeof val === "string" && val && val !== "tidak" && val !== "false") {
-                return (
-                  <i key={key} className="w">
-                    {tagLabel(key)}: {val}
-                  </i>
-                );
-              }
-              return null;
-            }
-            const text =
-              key === "hijab"
-                ? "ada hijab"
-                : key === "watermark_ui"
-                  ? "watermark/UI"
-                  : key === "meja_biru"
-                    ? "meja biru"
-                    : tagLabel(key).toLowerCase();
-            return (
-              <i key={key} className="w">
-                {text}
-              </i>
-            );
-          })}
-          {n ? <i className="k">dipakai {n}x</i> : <i className="k fresh">belum dipakai</i>}
+        <div className="s" title={title}>{title}</div>
+        <div className="tagline">
+          <div className="tg tg-scroll" ref={tagScroll}>
+            <span className="tg-group">
+              <i className={place === "Belum jelas" ? "dim" : undefined}>{place}</i>
+              <i>{kind}</i>
+            </span>
+            {flags.length ? (
+              <span className="tg-group">
+                {flags.map((chip) => (
+                  <i key={chip.key} className={chip.tone}>{chip.text}</i>
+                ))}
+              </span>
+            ) : null}
+            {facts.length ? (
+              <span className="tg-group">
+                {facts.map((chip) => (
+                  <i key={chip.key} className={chip.tone || undefined}>{chip.text}</i>
+                ))}
+              </span>
+            ) : null}
+            {n ? (
+              <span className="tg-group">
+                <i className="k">Dipakai {n}×</i>
+              </span>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>
@@ -351,6 +389,8 @@ function PlayerModal({
 }) {
   const [d, setD] = useState(initial.row);
   const [seg, setSeg] = useState<[number, number] | null>(initial.onlySeg ? [initial.row.a, initial.row.b] : null);
+  const segRef = useRef(seg);
+  segRef.current = seg;
   const [src, setSrc] = useState<{ f: string; url: string } | null>(null);
   const [fileErr, setFileErr] = useState<string | null>(null);
   const [banBusy, setBanBusy] = useState(false);
@@ -394,15 +434,47 @@ function PlayerModal({
   }, [agent, organizationId, d.f]);
 
   // Jump to the scene start whenever the scene or source changes.
+  // The frame that is on screen was chosen one frame earlier, so the cut sits two frames
+  // before the scene end. Otherwise the first frame of the next scene still flashes.
   useEffect(() => {
-    const v = vref.current;
+    const v = vref.current as (HTMLVideoElement & {
+      requestVideoFrameCallback?: (cb: (now: number, metadata: { mediaTime: number }) => void) => number;
+      cancelVideoFrameCallback?: (handle: number) => void;
+    }) | null;
     if (!v || !src || src.f !== d.f || d.img) return;
+    let handle = 0;
+    let lastTime = -1;
+    let frameDur = 1 / 24;
+    const cut = (mediaTime: number) => {
+      const next = loopSeekTo(mediaTime, segRef.current, frameDur * 2);
+      if (next == null) return;
+      v.currentTime = next;
+      lastTime = next;
+    };
+    const onTime = () => cut(v.currentTime);
+    const onFrame = (_now: number, metadata: { mediaTime: number }) => {
+      const mediaTime = Number.isFinite(metadata?.mediaTime) ? metadata.mediaTime : v.currentTime;
+      if (lastTime >= 0) {
+        const delta = mediaTime - lastTime;
+        if (delta > 0.008 && delta < 0.1) frameDur = delta;
+      }
+      lastTime = mediaTime;
+      cut(mediaTime);
+      if (v.requestVideoFrameCallback) handle = v.requestVideoFrameCallback(onFrame);
+    };
     const go = () => {
-      v.currentTime = d.a;
+      v.currentTime = segRef.current ? segRef.current[0] : d.a;
       void v.play().catch(() => undefined);
     };
+    v.addEventListener("timeupdate", onTime);
+    if (v.requestVideoFrameCallback) handle = v.requestVideoFrameCallback(onFrame);
     if (v.readyState >= 1) go();
-    else v.onloadedmetadata = go;
+    else v.addEventListener("loadedmetadata", go, { once: true });
+    return () => {
+      v.removeEventListener("timeupdate", onTime);
+      v.removeEventListener("loadedmetadata", go);
+      if (handle && v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(handle);
+    };
   }, [src, d]);
 
   useEffect(() => {
@@ -412,11 +484,6 @@ function PlayerModal({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
-
-  const onTime = () => {
-    const v = vref.current;
-    if (v && seg && v.currentTime >= seg[1] - 0.03) v.currentTime = seg[0];
-  };
 
   const thumb = d.thumbPath ? thumbs[d.thumbPath] : undefined;
   const ready = Boolean(src?.f === d.f && src.url && !fileErr);
@@ -498,7 +565,6 @@ function PlayerModal({
               controls
               muted
               playsInline
-              onTimeUpdate={onTime}
             />
           </div>
         ) : ready && d.img ? (
