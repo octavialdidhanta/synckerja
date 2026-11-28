@@ -6,12 +6,12 @@ import type { Tone } from "./tone";
 /** `key` forces re-apply when the same segment is clicked again (katalog.html loopR). */
 export type Jump = { t: number; loop?: [number, number]; key?: number };
 
-/** True when the playhead should snap back to the loop start (katalog.html timeupdate). */
-export function loopSeekTo(currentTime: number, seg: [number, number] | null): number | null {
+/** Snap back to the loop start this many seconds before the end. Default matches katalog.html. */
+export function loopSeekTo(currentTime: number, seg: [number, number] | null, lead = 0.05): number | null {
   if (!seg) return null;
   const [start, end] = seg;
   if (!(end > start)) return null;
-  if (currentTime >= end - 0.05) return start;
+  if (currentTime >= end - lead) return start;
   return null;
 }
 
