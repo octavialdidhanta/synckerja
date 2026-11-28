@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, anthropicCredit, anthropicCreditAlert, deviceLink, isOnline, sortJobs, tokenState, toolList, uploadSkippedNote, visibleDevices, type AgentDeviceRow, type AgentJobRow } from "./agentData";
+import { ago, anthropicCredit, anthropicCreditAlert, anthropicKeyRejected, deviceLink, isOnline, sortJobs, tokenState, toolList, uploadSkippedNote, visibleDevices, type AgentDeviceRow, type AgentJobRow } from "./agentData";
 
 const NOW = new Date("2026-11-23T06:00:00Z").getTime();
 const before = (ms: number) => new Date(NOW - ms).toISOString();
@@ -77,6 +77,8 @@ describe("Agent tab helpers", () => {
     });
     expect(anthropicCredit({ anthropic_key: { ok: true } })).toBeNull();
     expect(anthropicCredit(null)).toBeNull();
+    expect(anthropicKeyRejected({ anthropic_key: { ok: false, reason: "rejected" } })).toBe(true);
+    expect(anthropicKeyRejected({ anthropic_key: { ok: false, detail: "belum diisi" } })).toBe(false);
   });
 });
 

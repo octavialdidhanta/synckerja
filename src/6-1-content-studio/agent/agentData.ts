@@ -132,6 +132,14 @@ export function anthropicCredit(tools: Record<string, unknown> | null | undefine
   };
 }
 
+/** Agent ≥0.1.35: the laptop key was rejected. Missing key stays a plain incomplete tool. */
+export function anthropicKeyRejected(tools: Record<string, unknown> | null | undefined): boolean {
+  const v = tools?.anthropic_key;
+  if (!v || typeof v !== "object") return false;
+  const r = v as Record<string, unknown>;
+  return r.ok === false && r.reason === "rejected";
+}
+
 export interface AnthropicCreditAlert {
   /** `${device_id}:${since}`: one alert per laptop per blocked stretch. */
   key: string;

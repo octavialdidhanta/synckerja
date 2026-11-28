@@ -49,6 +49,15 @@ vi.mock("../library/useLibraryData", () => ({
 vi.mock("./useShotData", () => ({
   useShotData: () => ({ data: { fields: { judul: "MASTER", format: "9:16" }, jobs: [activeJob, job], footage: { "hari-5": { P01: 2 } } }, isPending: false, error: null }),
 }));
+vi.mock("../referensi/useStyleData", () => ({
+  useStyleData: () => ({ data: [] }),
+}));
+vi.mock("../referensi/useReferenceData", () => ({
+  useReferenceData: () => ({ data: { refs: [], images: {} } }),
+}));
+vi.mock("@/shared/auth/hooks/useOrgBootstrapPending", () => ({
+  useOrgBootstrapPending: () => ({ organizationId: null }),
+}));
 
 const renderTab = () =>
   render(
@@ -81,23 +90,21 @@ describe("ShotListTab", () => {
     expect(document.querySelectorAll(".it.si .okm")).toHaveLength(1);
     expect(document.querySelectorAll(".it.si .ck")).toHaveLength(0);
 
-    fireEvent.click(screen.getByText("P01 — Hook sumsum"));
+    fireEvent.click(screen.getByText("Hook sumsum"));
     expect(screen.getByText(/VO: Tulang sumsumnya banyak/)).toBeTruthy();
     const out = document.querySelector("pre.out")!.textContent!;
     expect(out).toContain("## 3. Main Subject — Sup Sumsum");
     expect(out).toContain("Lift one bone.");
-    expect(screen.getByText(/2 dari 2 dipakai/)).toBeTruthy();
 
-    // unticking the location photo updates the prompt and the summary
+    // unticking the location photo updates the prompt
     fireEvent.click(screen.getAllByTitle("Lepas")[1]);
-    expect(screen.getByText(/1 dari 2 dipakai/)).toBeTruthy();
     expect(screen.getByText("Belum ada foto lokasi dicentang")).toBeTruthy();
   });
 
   it("saves field edits half a second after the last change, with def kept from before", () => {
     vi.useFakeTimers();
     renderTab();
-    fireEvent.click(screen.getByText("P01 — Sate diangkat"));
+    fireEvent.click(screen.getByText("Sate diangkat"));
     fireEvent.change(document.querySelector("textarea.act")!, { target: { value: "Lift slowly." } });
     fireEvent.change(screen.getByDisplayValue("1 angle — satu shot nonstop (default)"), { target: { value: "3" } });
     expect(saved).toHaveLength(0);
@@ -112,7 +119,7 @@ describe("ShotListTab", () => {
 
   it("ticks Sudah generate, edits the title, duplicates, resets, and deletes a shot", async () => {
     renderTab();
-    fireEvent.click(screen.getByText("P01 — Sate diangkat"));
+    fireEvent.click(screen.getByText("Sate diangkat"));
 
     fireEvent.click(screen.getByLabelText(/Sudah generate/));
     expect(shotOf(lastDoc("hari-5"), "P01")!.done).toBe(true);
@@ -128,7 +135,7 @@ describe("ShotListTab", () => {
     });
     expect(shotOf(lastDoc("hari-5"), "P01-2")).toMatchObject({ judul: "Sate diangkat dari bara (copy)", done: false });
 
-    fireEvent.click(screen.getByText("P01 — Sate diangkat"));
+    fireEvent.click(screen.getByText("Sate diangkat"));
     fireEvent.click(screen.getByText("Reset ke default"));
     fireEvent.click(screen.getByText("Ya, reset"));
     expect(shotOf(lastDoc("hari-5"), "P01")!.action).toBe("Lift.");

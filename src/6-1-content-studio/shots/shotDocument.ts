@@ -181,6 +181,11 @@ export function addShot(doc: ShotDoc, judul: string): { doc: ShotDoc; id: string
   return { doc: withShots(doc, [...shotsOf(doc), shot]), id };
 }
 
+/** Capture axis for the whole job. Color still comes from the pinned tone. */
+export function setJobCapture(doc: ShotDoc, rekam: "ugc" | "cinematic"): ShotDoc {
+  return { ...doc, rekam };
+}
+
 export function setJobArchived(doc: ShotDoc, arsip: boolean): ShotDoc {
   return { ...doc, arsip };
 }

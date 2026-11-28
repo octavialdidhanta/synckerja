@@ -114,7 +114,7 @@ export function LibraryTab({ kind, headLeft }: Props) {
     <>
       <header className="ck-head">{headLeft}</header>
       <div className="pmw">
-        <div className="pml">
+        <div className="pml cat-list">
           <div className="list-head">
             <div className="gt">{kind === "menu" ? "Daftar produk" : "Daftar lokasi"}</div>
             <button
@@ -128,17 +128,28 @@ export function LibraryTab({ kind, headLeft }: Props) {
               {kind === "menu" ? "Tambah produk" : "Tambah lokasi"}
             </button>
           </div>
-          {isPending ? <div className="loading">Memuat…</div> : null}
-          {error ? <div className="empty">Gagal memuat. Coba muat ulang halaman.</div> : null}
-          {items.map((i) => {
-            const ok = isFilled(i);
-            return (
-              <div key={i.id} className={"it" + (i.id === sel ? " on" : "")} onClick={() => setSel(i.id)}>
-                <span>{"fields" in i ? linkedProductName(i, sources) : i.nama}</span>
-                <span className={"st " + (ok ? "ok" : "w")}>{ok ? "siap" : "menunggu deskripsi"}</span>
-              </div>
-            );
-          })}
+          <div className="cat-legend">
+            <span>
+              <i className="cat-dot ok" /> Siap
+            </span>
+            <span>
+              <i className="cat-dot" /> Menunggu
+            </span>
+          </div>
+          <div className="cat-rows seamless-scroll">
+            {isPending ? <div className="loading">Memuat…</div> : null}
+            {error ? <div className="empty">Gagal memuat. Coba muat ulang halaman.</div> : null}
+            {items.map((i) => {
+              const ok = isFilled(i);
+              const name = "fields" in i ? linkedProductName(i, sources) : i.nama;
+              return (
+                <div key={i.id} className={"cat-row" + (i.id === sel ? " on" : "")} onClick={() => setSel(i.id)}>
+                  <i className={"cat-dot" + (ok ? " ok" : "")} title={ok ? "Siap" : "Menunggu deskripsi"} />
+                  <span className="cat-row-name">{name}</span>
+                </div>
+              );
+            })}
+          </div>
         </div>
         <div className="pmr">
           {editing ? (
@@ -379,10 +390,6 @@ function Detail({
         menuFields.map(([k, l]) => <Block key={k} label={l} val={x.fields[k]} />)
       ) : (
         <>
-          <div className="hint2" style={{ margin: "14px 0 4px" }}>
-            Tiap foto punya <b>deskripsi sendiri</b>. Di prompt, bagian lokasi cuma berisi deskripsi foto yang dicentang di
-            shot, ditambah Scene, Atmosphere dan Must NOT yang selalu ikut.
-          </div>
           <div className="gt" style={{ margin: "16px 0 6px" }}>
             Deskripsi per foto
           </div>

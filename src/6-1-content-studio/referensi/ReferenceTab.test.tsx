@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildLocations, buildMenus } from "../library/libraryData";
 import { parseShotJob } from "../shots/shotData";
@@ -89,14 +89,10 @@ vi.mock("./useStyleData", () => ({
     },
   }),
 }));
-const noFolder = {
-  load: () => Promise.resolve({ state: "none", name: null }),
-  connect: () => Promise.resolve({ state: "none", name: null }),
-  open: () => Promise.reject(new Error("no-folder")),
-  listFiles: () => Promise.resolve([]),
-};
-vi.mock("./localReferensi", () => ({ referensiFolderFor: () => noFolder }));
 vi.mock("@/shared/auth/hooks/useOrgBootstrapPending", () => ({ useOrgBootstrapPending: () => ({ organizationId: "org-1" }) }));
+
+let referensiFiles = ["baru.MOV"];
+let playStatus = 200;
 
 const renderTab = () =>
   render(
@@ -109,19 +105,44 @@ beforeEach(() => {
   jobsDoc = { judul: "Hari 6", shots: [{ id: "P01", judul: "Hook" }] };
   jobs = [parseShotJob("hari-6", jobsDoc)];
   styleSaves.length = 0;
+  referensiFiles = ["baru.MOV"];
+  playStatus = 200;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/health")) return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      if (url.includes("/referensi/list")) return new Response(JSON.stringify({ files: referensiFiles }), { status: 200 });
+      return new Response("ok", { status: playStatus });
+    }),
+  );
 });
 
 describe("ReferenceTab", () => {
-  it("shows a reference with its analysis and asks for the referensi folder to play it", async () => {
+  it("plays a reference from the agent and lists a video that is not analysed yet", async () => {
     renderTab();
-    await act(async () => undefined);
+    expect(await screen.findByText("baru.MOV")).toBeTruthy();
+    expect(screen.getByText("belum dianalisa")).toBeTruthy();
     fireEvent.click(screen.getByText("Rocky's BBQ — Masa kehabisan"));
     expect(screen.getByText("Dua kali datang")).toBeTruthy();
     expect(screen.getByText("Kelangkaan")).toBeTruthy();
     expect(screen.getByText("Visual menarik (1)")).toBeTruthy();
-    expect(screen.getByText("Pilih folder referensi")).toBeTruthy();
-    // the message sits in one block inside the 9:16 box, so it does not split into flex columns
-    expect(document.querySelectorAll(".rvph > *")).toHaveLength(1);
+    await waitFor(() => {
+      const video = document.querySelector("video");
+      expect(video?.getAttribute("src")).toContain("127.0.0.1:47331/referensi");
+      expect(video?.getAttribute("src")).toContain("org=org-1");
+      expect(video?.getAttribute("src")).toContain("key=ref_r4.mp4");
+    });
+    expect(document.querySelectorAll(".rvph > *")).toHaveLength(0);
+  });
+
+  it("says the file is missing when the agent does not have it", async () => {
+    playStatus = 404;
+    renderTab();
+    await screen.findByText(/Laptop/);
+    fireEvent.click(screen.getByText("Rocky's BBQ — Masa kehabisan"));
+    expect(await screen.findByText("File tidak ada di folder referensi")).toBeTruthy();
+    expect(document.querySelector("video")).toBeNull();
   });
 
   it("puts a visual into the active Shot List job like katalog.html beatPakai()", async () => {
@@ -157,12 +178,20 @@ describe("ReferenceTab", () => {
     fireEvent.click(screen.getByText("★ Bank Motion Graphic"));
     expect(screen.getByText("Subtitle (1)")).toBeTruthy();
     fireEvent.click(screen.getByText("★ Jadiin standar"));
-    const ta = screen.getByLabelText("Gaya teks & motion graphic") as HTMLTextAreaElement;
-    expect(ta.value).toBe("- Hook kuning\n- Subtitle (dari Rocky's BBQ): Subtitle krem. Tanpa animasi. Font mirip Poppins Bold, warna #FAF8B2.");
+    const fields = screen.getAllByLabelText(/Aturan \d+/) as HTMLTextAreaElement[];
+    expect(fields.map((field) => field.value)).toEqual([
+      "Hook kuning",
+      "Subtitle (dari Rocky's BBQ): Subtitle krem. Tanpa animasi. Font mirip Poppins Bold, warna #FAF8B2.",
+    ]);
     await act(async () => {
       fireEvent.click(screen.getByText("Simpan"));
     });
-    expect(styleSaves).toEqual([{ key: "teks", body: ta.value }]);
+    expect(styleSaves).toEqual([
+      {
+        key: "teks",
+        body: "- Hook kuning\n- Subtitle (dari Rocky's BBQ): Subtitle krem. Tanpa animasi. Font mirip Poppins Bold, warna #FAF8B2.",
+      },
+    ]);
   });
 
   it("shows a box's older versions and restores one into the editor before saving", async () => {
@@ -171,8 +200,7 @@ describe("ReferenceTab", () => {
     fireEvent.click(screen.getByText("Lihat"));
     expect(screen.getByText("- Caption emas lama")).toBeTruthy();
     fireEvent.click(screen.getByText("Balikin ke versi ini"));
-    const ta = screen.getByLabelText("Gaya teks & motion graphic") as HTMLTextAreaElement;
-    expect(ta.value).toBe("- Caption emas lama");
+    expect((screen.getByLabelText("Aturan 1") as HTMLTextAreaElement).value).toBe("Caption emas lama");
     expect(styleSaves).toHaveLength(0);
     await act(async () => {
       fireEvent.click(screen.getByText("Simpan"));

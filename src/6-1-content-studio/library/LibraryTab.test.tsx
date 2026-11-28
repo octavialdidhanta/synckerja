@@ -70,8 +70,8 @@ describe("LibraryTab", () => {
         <LibraryTab kind="menu" headLeft={<h1>Content Studio</h1>} />
       </div>,
     );
-    expect(screen.getByText("siap")).toBeTruthy();
-    expect(screen.getByText("menunggu deskripsi")).toBeTruthy();
+    expect(screen.getByText("Siap")).toBeTruthy();
+    expect(screen.getByText("Menunggu")).toBeTruthy();
     expect(screen.getByText("Sate babi bakar arang")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Isi dari foto" }) as HTMLButtonElement).disabled).toBe(true);
 

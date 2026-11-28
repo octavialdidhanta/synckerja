@@ -1,9 +1,8 @@
 /** One reference (video left, analysis right) and the motion graphic bank, ported from katalog.html refDetail() / mgBank(). */
 import { useEffect, useRef, useState } from "react";
-import type { FolderState } from "../shared/localFolder";
 import { fmtT, motionKinds, type RefBeat, type RefMotion, type Reference } from "./referenceData";
-
-type Folder = { state: FolderState; name: string | null };
+import { probeReferensi, referensiFileError, referensiPlayUrl, referensiRootLabel, type ReferensiRoot } from "./referensiPlay";
+import type { Tone } from "./tone";
 /** `key` forces re-apply when the same segment is clicked again (katalog.html loopR). */
 export type Jump = { t: number; loop?: [number, number]; key?: number };
 
@@ -16,80 +15,48 @@ export function loopSeekTo(currentTime: number, seg: [number, number] | null): n
   return null;
 }
 
-/** Plays a file from the referensi folder; seeks or loops whenever `jump` changes (katalog.html seekR / loopR). */
+/** Plays a reference file from the Agent; seeks or loops whenever `jump` changes (katalog.html seekR / loopR). */
 export function RefVideo({
   file,
-  folder,
-  open,
-  onConnect,
+  organizationId,
+  root,
   jump,
   onHeight,
 }: {
   file: string;
-  folder: Folder;
-  open: (file: string) => Promise<File>;
-  onConnect: (forcePick?: boolean) => void | Promise<void>;
+  organizationId: string | null;
+  root: ReferensiRoot;
   jump: Jump | null;
   onHeight?: (h: number) => void;
 }) {
-  const vref = useRef<HTMLVideoElement | null>(null);
   const loop = useRef<[number, number] | null>(null);
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
   const [src, setSrc] = useState<{ file: string; url: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  // Bumped after "Pilih ulang folder" so we retry open even when the folder name is unchanged.
-  const [loadNonce, setLoadNonce] = useState(0);
 
   const attachVideo = (el: HTMLVideoElement | null) => {
-    vref.current = el;
     setVideoEl(el);
   };
 
   useEffect(() => {
-    if (folder.state !== "ready" || !file) return;
+    if (root !== "ready" || !organizationId || !file) {
+      setSrc(null);
+      setErr(null);
+      return;
+    }
     let cancelled = false;
     setErr(null);
-    open(file)
-      .then((f) => {
-        if (cancelled) return;
-        setSrc((prev) => {
-          if (prev) URL.revokeObjectURL(prev.url);
-          return { file, url: URL.createObjectURL(f) };
-        });
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setSrc((prev) => {
-          if (prev) URL.revokeObjectURL(prev.url);
-          return null;
-        });
-        setErr(`File "${file}" nggak ketemu di folder "${folder.name}". Pastikan yang dipilih folder referensi.`);
-      });
+    setSrc(null);
+    void probeReferensi(organizationId, file).then((probe) => {
+      if (cancelled) return;
+      const message = referensiFileError(probe);
+      if (message) setErr(message);
+      else setSrc({ file, url: referensiPlayUrl(organizationId, file) });
+    });
     return () => {
       cancelled = true;
     };
-  }, [folder.state, folder.name, file, open, loadNonce]);
-
-  const rePickFolder = () => {
-    void Promise.resolve(onConnect(true)).finally(() => {
-      setSrc((prev) => {
-        if (prev) URL.revokeObjectURL(prev.url);
-        return null;
-      });
-      setErr(null);
-      setLoadNonce((n) => n + 1);
-    });
-  };
-
-  useEffect(
-    () => () => {
-      setSrc((prev) => {
-        if (prev) URL.revokeObjectURL(prev.url);
-        return null;
-      });
-    },
-    [],
-  );
+  }, [root, organizationId, file]);
 
   // Keep loop range on a ref so the native timeupdate handler always sees the latest segment.
   useEffect(() => {
@@ -142,40 +109,9 @@ export function RefVideo({
     };
   }, [onHeight, videoEl, src?.url]);
 
-  const ready = folder.state === "ready" && src?.file === file && !err;
+  const ready = root === "ready" && src?.file === file && !err;
   if (!ready) {
-    let msg: React.ReactNode = "Membuka video…";
-    if (folder.state === "unsupported") msg = "Putar video referensi dari laptop butuh Chrome atau Edge.";
-    else if (folder.state === "none")
-      msg = (
-        <>
-          Hubungkan folder <b>referensi</b> di laptop untuk memutar videonya.
-          <br />
-          <button type="button" className="hb" onClick={rePickFolder}>
-            Pilih folder referensi
-          </button>
-        </>
-      );
-    else if (folder.state === "needs-permission")
-      msg = (
-        <>
-          Izinkan akses ke folder <b>{folder.name}</b>.
-          <br />
-          <button type="button" className="hb" onClick={() => onConnect()}>
-            Izinkan
-          </button>
-        </>
-      );
-    else if (err)
-      msg = (
-        <>
-          {err}
-          <br />
-          <button type="button" className="hb" onClick={rePickFolder}>
-            Pilih ulang folder
-          </button>
-        </>
-      );
+    const msg: React.ReactNode = err ?? (root === "ready" ? "Membuka video…" : referensiRootLabel(root));
     // One wrapper so the text and button stack inside the flex box instead of becoming columns.
     return (
       <div className="rvph">
@@ -196,24 +132,93 @@ export function RefVideo({
   );
 }
 
+function ToneBlock({
+  tone,
+  folderReady,
+  pinned,
+  pinning,
+  onPin,
+}: {
+  tone: Tone | null;
+  folderReady: boolean;
+  pinned: boolean;
+  pinning: boolean;
+  onPin?: (tone: Tone) => void;
+}) {
+  return (
+    <>
+      <div className="gt" style={{ marginTop: 12 }}>
+        Tone visual
+      </div>
+      {tone ? (
+        <div className="rbox tone-card">
+          <p className="tone-lines">
+            <b>UGC.</b> {tone.ugc || "—"}
+          </p>
+          <p className="tone-lines">
+            <b>Sinematik.</b> {tone.cine || "—"}
+          </p>
+          {tone.jaga ? <p className="tone-lines">{tone.jaga}</p> : null}
+          {tone.swatches.length ? (
+            <div className="tone-swatches">
+              {tone.swatches.map((s) => (
+                <span key={s.hex + s.nama} className="tone-swatch">
+                  <i style={{ background: s.hex }} />
+                  {s.nama}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {tone.aksen ? (
+            <p className="tone-lines">
+              <span className="tone-swatch">
+                <i style={{ background: tone.aksen }} />
+                Usulan warna teks {tone.aksen}
+              </span>
+            </p>
+          ) : null}
+          <p className="hint2">
+            {folderReady
+              ? "Palet perkiraan. Pakai tone ini mengukur ulang dari frame video."
+              : "Palet perkiraan. Agent harus jalan dan folder referensi sudah diatur untuk mengukur dari frame."}
+          </p>
+          <div className="tone-actions">
+            <button type="button" className="pb" disabled={pinning || !onPin} onClick={() => onPin?.(tone)}>
+              {pinning ? "Menyimpan…" : pinned ? "Tone ini dipakai" : "Pakai tone ini"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="hint2">
+          Belum ada. Minta Claude: <b>analisa tone visual referensi ini</b>.
+        </div>
+      )}
+    </>
+  );
+}
+
 export function RefDetail({
   r,
-  folder,
-  open,
-  onConnect,
+  organizationId,
+  root,
   jump,
   setJump,
   beatCard,
   motionCard,
+  tonePinned = false,
+  pinning = false,
+  onPinTone,
 }: {
   r: Reference;
-  folder: Folder;
-  open: (file: string) => Promise<File>;
-  onConnect: (forcePick?: boolean) => void | Promise<void>;
+  organizationId: string | null;
+  root: ReferensiRoot;
   jump: Jump | null;
   setJump: (j: Jump) => void;
   beatCard: (x: RefBeat) => React.ReactNode;
   motionCard: (x: RefMotion) => React.ReactNode;
+  tonePinned?: boolean;
+  pinning?: boolean;
+  onPinTone?: (tone: Tone) => void;
 }) {
   // katalog.html fitR(): the right column scrolls inside the video's height.
   const [h, setH] = useState<number | null>(null);
@@ -224,7 +229,7 @@ export function RefDetail({
   };
   return (
     <div className="refw">
-      <RefVideo file={r.file} folder={folder} open={open} onConnect={onConnect} jump={jump} onHeight={(v) => v > 50 && setH(v)} />
+      <RefVideo file={r.file} organizationId={organizationId} root={root} jump={jump} onHeight={(v) => v > 50 && setH(v)} />
       <div className="rcol" style={h ? { maxHeight: h } : undefined}>
         <div className="gt">Struktur</div>
         {r.struktur.map((s, i) => (
@@ -272,6 +277,7 @@ export function RefDetail({
             <li key={i}>{x}</li>
           ))}
         </ul>
+        <ToneBlock tone={r.tone} folderReady={root === "ready"} pinned={tonePinned} pinning={pinning} onPin={onPinTone} />
         {r.beats.length ? (
           <>
             <div className="gt" style={{ marginTop: 12 }}>

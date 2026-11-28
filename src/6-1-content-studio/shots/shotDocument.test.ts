@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseShotJob } from "./shotData";
 import {
   addShot,
   applyShotFields,
@@ -8,6 +9,7 @@ import {
   newShotId,
   resetShot,
   setJobArchived,
+  setJobCapture,
   setShotDone,
 } from "./shotDocument";
 
@@ -153,5 +155,14 @@ describe("reset of a shot that never had fotos", () => {
     expect("fotos" in shot).toBe(false);
     const dup = duplicateShot(d, "S01").doc;
     expect("fotos" in ((dup.shots as Record<string, unknown>[])[1].def as Record<string, unknown>)).toBe(false);
+  });
+});
+
+describe("job capture", () => {
+  it("stores rekam on the job and leaves shots alone", () => {
+    const next = setJobCapture(doc(), "cinematic");
+    expect(parseShotJob("e2fb3654", next).rekam).toBe("cinematic");
+    expect(parseShotJob("e2fb3654", next).shots).toHaveLength(doc().shots.length);
+    expect(parseShotJob("e2fb3654", doc()).rekam).toBe("ugc");
   });
 });

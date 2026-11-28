@@ -11,6 +11,7 @@ import {
   type MenuItem,
   type OrgMenuFieldDef,
 } from "../library/libraryData";
+import { CINEMATIC_VISUAL, lookFileName, ugcColorText, type Tone } from "../referensi/tone";
 
 export type Talk = "diam" | "ngomong";
 export type PromptFields = Record<string, string>;
@@ -103,6 +104,10 @@ export interface PromptInput {
   menuFieldDefs?: OrgMenuFieldDef[] | null;
   /** shot heading ("P01 — Hook — …"); when set it replaces the standing title at the top */
   shotTitle?: string;
+  /** Job capture. Missing means UGC, so older callers keep the standing visual line. */
+  capture?: "ugc" | "cinematic";
+  /** Pinned tone. Absent means no Color section. */
+  tone?: Tone | null;
 }
 
 export interface PromptResult {
@@ -214,7 +219,16 @@ export function buildFlowPrompt(p: PromptInput): PromptResult {
           "Hard cuts happen only between the camera angles described below; no other cuts or transitions.",
         )
       : (T.integrity ?? "");
-  o.push(`## ${n++}. Visual Style`, T.visual ?? "", "", `## ${n++}. Audio`, T.audio ?? "", "", `## ${n++}. Scene Integrity`, integrity, "");
+  const cinematic = p.capture === "cinematic";
+  o.push(`## ${n++}. Visual Style`, cinematic ? CINEMATIC_VISUAL : (T.visual ?? ""), "");
+  const tone = p.tone;
+  if (tone && (tone.ugc || tone.cine)) {
+    const color = cinematic
+      ? [tone.cine, tone.jaga, `Attach ${lookFileName(tone.sumber)} for the color grade only. Food color still follows the product photos.`]
+      : [ugcColorText(tone.ugc), tone.jaga];
+    o.push(`## ${n++}. Color`, color.filter(Boolean).join("\n"), "");
+  }
+  o.push(`## ${n++}. Audio`, T.audio ?? "", "", `## ${n++}. Scene Integrity`, integrity, "");
   if (N > 1 && T.multi_angle) {
     const s = (v: number) => v.toFixed(1).replace(".0", "");
     const list = (T.angle_list ?? "").split("\n").slice(0, N).join("\n");

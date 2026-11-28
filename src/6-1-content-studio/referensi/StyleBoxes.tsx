@@ -1,5 +1,5 @@
 /** Gaya baku: the five style boxes, editable, as in katalog.html (Referensi → ★ Gaya baku). */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { STYLE_BOXES, useStyleData, useStyleHistory, useStyleSave, type StyleVersion } from "./useStyleData";
 
 export function StyleBoxes({
@@ -40,16 +40,20 @@ export function StyleBoxes({
     <>
       <h2>★ Gaya baku</h2>
       <div className="sub">
-        Aturan gaya Sate Sultan. Claude wajib baca ini tiap bikin naskah, shot list &amp; video. Kalau beda sama aturan lain,
-        yang di sini yang menang. Boleh lo edit.
+        Aturan yang dipakai Claude saat menulis naskah, shot list, dan video. Kalau bentrok dengan aturan lain, yang di sini
+        yang dipakai.
       </div>
       {style.isPending ? <div className="loading">Memuat…</div> : null}
       {STYLE_BOXES.map(({ key, label }) => {
         const editing = edit?.key === key;
+        const parsed = styleLines(body(key));
         return (
           <div key={key} className="blk">
             <div className="hd">
-              <b>{label}</b>
+              <span className="style-hd-title">
+                <b>{label}</b>
+                {parsed.kind === "rules" ? <span className="style-count">{parsed.items.length} aturan</span> : null}
+              </span>
               <span>
                 {versions(key).length ? (
                   <button type="button" className="mini" onClick={() => setOpenHistory(openHistory === key ? null : key)}>
@@ -62,16 +66,18 @@ export function StyleBoxes({
               </span>
             </div>
             {editing ? (
-              <>
-                <StyleEditor label={label} value={edit.text} onChange={(text) => setEdit({ key, text })} />
-                <div style={{ marginTop: 6 }}>
+              <StyleEditor
+                label={label}
+                value={edit.text}
+                onChange={(text) => setEdit({ key, text })}
+                save={
                   <button type="button" className="pb" disabled={saving} onClick={() => void submit()}>
                     {saving ? "Menyimpan…" : "Simpan"}
                   </button>
-                </div>
-              </>
+                }
+              />
             ) : (
-              <pre>{body(key) || "—"}</pre>
+              <StyleReadout text={body(key)} />
             )}
             {openHistory === key ? (
               <StyleHistory
@@ -90,14 +96,117 @@ export function StyleBoxes({
   );
 }
 
-/** Opens scrolled into view and focused, as katalog.html mgStd() does after adding a line. */
-function StyleEditor({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function styleLines(text: string): { kind: "rules"; items: string[] } | { kind: "prose"; text: string } {
+  const lines = text
+    .split(/\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length && lines.every((line) => /^[-–•](\s|$)/.test(line))) {
+    return { kind: "rules", items: lines.map((line) => line.replace(/^[-–•]\s*/, "")) };
+  }
+  return { kind: "prose", text };
+}
+
+function StyleReadout({ text }: { text: string }) {
+  const parsed = styleLines(text);
+  if (!text.trim()) return <p className="style-empty">Belum ada aturan.</p>;
+  if (parsed.kind === "rules") {
+    return (
+      <ol className="style-rules">
+        {parsed.items.map((item, index) => (
+          <li key={index} title={item}>
+            <span>{item}</span>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  return <pre>{parsed.text}</pre>;
+}
+
+function ruleBody(items: string[]) {
+  return items.map((item) => `- ${item.replace(/\s*\n\s*/g, " ").trimEnd()}`).join("\n");
+}
+
+/** One field per rule. The saved text stays a dash list, the same shape Claude already reads. */
+function StyleEditor({
+  label,
+  value,
+  onChange,
+  save,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  save: ReactNode;
+}) {
+  const parsed = styleLines(value);
+  const root = useRef<HTMLDivElement>(null);
+  const proseRef = useRef<HTMLTextAreaElement>(null);
+  const prose = parsed.kind === "prose" && value.trim();
+  const items = parsed.kind === "rules" ? parsed.items : [];
+  useEffect(() => {
+    const last = prose ? proseRef.current : root.current?.querySelectorAll("textarea")[items.length - 1];
+    last?.scrollIntoView?.({ block: "center" });
+    last?.focus();
+  }, []);
+  if (prose) {
+    return (
+      <div className="style-editor">
+        <textarea ref={proseRef} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
+        <div className="style-editor-actions">{save}</div>
+      </div>
+    );
+  }
+  const write = (next: string[]) => onChange(next.length ? ruleBody(next) : "");
+  return (
+    <div ref={root} className="style-editor">
+      <ol className="style-rules editing">
+        {items.map((item, index) => (
+          <li key={index}>
+            <RuleField
+              label={`Aturan ${index + 1}`}
+              value={item}
+              onChange={(text) => {
+                const next = items.slice();
+                next[index] = text;
+                write(next);
+              }}
+            />
+            <button type="button" className="style-remove" aria-label={`Hapus aturan ${index + 1}`} onClick={() => write(items.filter((_, i) => i !== index))}>
+              Hapus
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="style-editor-actions">
+        <button type="button" className="mini" onClick={() => write([...items, ""])}>
+          Tambah aturan
+        </button>
+        {save}
+      </div>
+    </div>
+  );
+}
+
+function RuleField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const el = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    el.current?.scrollIntoView?.({ block: "center" });
-    el.current?.focus();
-  }, []);
-  return <textarea ref={el} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />;
+    const node = el.current;
+    if (!node) return;
+    node.style.height = "auto";
+    node.style.height = `${node.scrollHeight}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={el}
+      className="style-rule"
+      aria-label={label}
+      rows={2}
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}
+    />
+  );
 }
 
 const fmtWhen = (iso: string) =>

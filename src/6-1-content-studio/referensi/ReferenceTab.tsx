@@ -1,14 +1,12 @@
 /** Referensi tab, ported from katalog.html refList() / refDetail() / bankView() / mgBank() / Gaya baku. */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLibraryData } from "../library/useLibraryData";
-import type { FolderState } from "../shared/localFolder";
 import { addShotFromReference } from "../shots/shotDocument";
 import { splitJobs, type ShotJob } from "../shots/shotData";
 import { useShotData } from "../shots/useShotData";
 import { useShotSave } from "../shots/useShotSave";
 import { BeatCard, MotionCard } from "./ReferenceCards";
 import { useOrgBootstrapPending } from "@/shared/auth/hooks/useOrgBootstrapPending";
-import { referensiFolderFor } from "./localReferensi";
 import {
   fmtT,
   PERAN,
@@ -18,9 +16,12 @@ import {
   type RefMotion,
   type Reference,
 } from "./referenceData";
+import { loadReferensiFolder, referensiPlayUrl, referensiRootLabel, type ReferensiRoot } from "./referensiPlay";
 import { StyleBoxes } from "./StyleBoxes";
+import { formatToneBody, parseToneBody, withMeasuredSwatches, type Tone } from "./tone";
+import { sampleFrameColorsFromUrl } from "./toneSample";
 import { useReferenceData } from "./useReferenceData";
-import { useStyleData } from "./useStyleData";
+import { useStyleData, useStyleSave } from "./useStyleData";
 import { MotionBank, RefDetail, RefVideo, type Jump } from "./ReferenceDetail";
 
 interface Props {
@@ -34,7 +35,9 @@ export function ReferenceTab({ headLeft }: Props) {
   const lib = useLibraryData();
   const shots = useShotData();
   const style = useStyleData();
+  const { save: saveStyle, saving: styleSaving } = useStyleSave();
   const teks = style.data?.find((s) => s.field_key === "teks")?.body ?? "";
+  const pinnedTone = parseToneBody(style.data?.find((s) => s.field_key === "tone")?.body ?? "");
   const { saveJob } = useShotSave();
   const refs = useMemo(() => data.data?.refs ?? [], [data.data]);
   const images = data.data?.images ?? {};
@@ -47,11 +50,9 @@ export function ReferenceTab({ headLeft }: Props) {
   const [mgFilter, setMgFilter] = useState("Semua");
   const [styleEdit, setStyleEdit] = useState<{ key: string; text: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [folder, setFolder] = useState<{ state: FolderState; name: string | null }>({ state: "none", name: null });
+  const [root, setRoot] = useState<ReferensiRoot>("checking");
   const [files, setFiles] = useState<string[]>([]);
-  // The referensi folder is remembered per organization, so one org never lists another org's videos.
   const { organizationId } = useOrgBootstrapPending();
-  const referensiFolder = useMemo(() => referensiFolderFor(organizationId), [organizationId]);
 
   const flash = useCallback((t: string) => {
     setToast(t);
@@ -59,19 +60,23 @@ export function ReferenceTab({ headLeft }: Props) {
   }, []);
 
   useEffect(() => {
-    setFolder({ state: "none", name: null });
+    if (!organizationId) {
+      setRoot("offline");
+      setFiles([]);
+      return;
+    }
+    let cancelled = false;
+    setRoot("checking");
     setFiles([]);
-    void referensiFolder.load().then(setFolder);
-  }, [referensiFolder]);
-  useEffect(() => {
-    if (folder.state === "ready") void referensiFolder.listFiles().then(setFiles).catch(() => setFiles([]));
-  }, [folder.state, folder.name, referensiFolder]);
-  const connect = useCallback(
-    async (forcePick = false) => {
-      setFolder(await referensiFolder.connect(forcePick));
-    },
-    [referensiFolder],
-  );
+    void loadReferensiFolder(organizationId).then((result) => {
+      if (cancelled) return;
+      setRoot(result.root);
+      setFiles(result.root === "ready" ? result.files : []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [organizationId]);
 
   const pending = useMemo(() => unanalyzedFiles(files, refs), [files, refs]);
   const allBeats = useMemo(() => refs.flatMap((r) => r.beats.map((x) => ({ r, x }))), [refs]);
@@ -124,6 +129,30 @@ export function ReferenceTab({ headLeft }: Props) {
   };
 
   // katalog.html mgStd(): open the Gaya teks box with the new line added, for the user to clean up and save.
+  const pinTone = async (r: Reference, tone: Tone) => {
+    let next = { ...tone, sumber: r.id };
+    if (root === "ready" && organizationId && r.file) {
+      try {
+        const hexes = await sampleFrameColorsFromUrl(referensiPlayUrl(organizationId, r.file), tone.at);
+        next = withMeasuredSwatches(next, hexes);
+      } catch {
+        next = { ...next, measured: false };
+      }
+    }
+    try {
+      const result = await saveStyle("tone", formatToneBody(next));
+      flash(
+        result === "saved"
+          ? next.measured
+            ? "Tone dipakai. Palet diukur dari frame."
+            : "Tone dipakai. Palet masih perkiraan."
+          : "Gaya baku barusan diubah di tempat lain. Muat ulang, lalu pakai lagi.",
+      );
+    } catch {
+      flash("Gagal menyimpan tone. Cek koneksi, lalu coba lagi.");
+    }
+  };
+
   const makeStandard = (r: Reference, m: RefMotion) => {
     setSel({ kind: "gaya" });
     setStyleEdit({ key: "teks", text: `${teks}\n${standardLine(r, m)}` });
@@ -169,74 +198,57 @@ export function ReferenceTab({ headLeft }: Props) {
         {headLeft}
         <div className="top-r">
           <span className="live">
-            {folder.state === "ready" ? (
-              <span className="livok" title={`Video diputar langsung dari folder "${folder.name}" di laptop`}>
-                ● Laptop: {folder.name}
-              </span>
-            ) : folder.state === "unsupported" ? (
-              <span className="livno">Putar video butuh Chrome/Edge</span>
-            ) : folder.state === "needs-permission" ? (
-              <button type="button" className="hb" onClick={() => void connect()}>
-                Izinkan folder {folder.name}
-              </button>
-            ) : (
-              <button type="button" className="hb" onClick={() => void connect(true)}>
-                Hubungkan folder referensi
-              </button>
-            )}
+            <span className={root === "ready" ? "livok" : "livno"} title="Video referensi diputar dari folder organisasi di Synckerja Agent">
+              {root === "ready" ? "● " : ""}
+              {referensiRootLabel(root)}
+            </span>
           </span>
         </div>
       </header>
       <div className="pmw ref">
-        <div className="pml">
-          <div className="lh">
-            <span>Referensi</span>
+        <div className="pml ref-list">
+          <div className="ref-list-top">
+            <div className="lh">
+              <span>Referensi</span>
+            </div>
           </div>
-          <div className={"it" + (isOn({ kind: "gaya" }) ? " on" : "")} onClick={() => setSel({ kind: "gaya" })}>
-            <span>
-              <b>★ Gaya baku</b>
-              <br />
-              <span className="hint2 inl">rangkuman semua referensi</span>
-            </span>
-          </div>
-          <div className={"it" + (isOn({ kind: "mg" }) ? " on" : "")} onClick={() => setSel({ kind: "mg" })}>
-            <span>
-              <b>★ Bank Motion Graphic</b>
-              <br />
-              <span className="hint2 inl">{allMg.length} motion graphic dari semua referensi</span>
-            </span>
-          </div>
-          <div className={"it" + (isOn({ kind: "bank" }) ? " on" : "")} onClick={() => setSel({ kind: "bank" })}>
-            <span>
-              <b>★ Bank Visual</b>
-              <br />
-              <span className="hint2 inl">{allBeats.length} visual dari semua referensi</span>
-            </span>
-          </div>
-          {data.isPending ? <div className="loading">Memuat…</div> : null}
-          {data.error ? <div className="empty">Gagal memuat. Coba muat ulang halaman.</div> : null}
-          {refs.map((r) => (
-            <div key={r.id} className={"it" + (isOn({ kind: "ref", id: r.id }) ? " on" : "")} onClick={() => openRef(r, { t: 0 })}>
-              <span>
-                {r.judul}
-                <br />
-                <span className="hint2 inl">
+          <div className="ref-rows seamless-scroll">
+            <div className={"ref-pin" + (isOn({ kind: "gaya" }) ? " on" : "")} onClick={() => setSel({ kind: "gaya" })}>
+              <b title="Gaya baku">★ Gaya baku</b>
+              <span className="ref-meta">rangkuman semua referensi</span>
+            </div>
+            <div className={"ref-pin" + (isOn({ kind: "mg" }) ? " on" : "")} onClick={() => setSel({ kind: "mg" })}>
+              <b title="Bank Motion Graphic">★ Bank Motion Graphic</b>
+              <span className="ref-meta">{allMg.length} motion graphic dari semua referensi</span>
+            </div>
+            <div className={"ref-pin" + (isOn({ kind: "bank" }) ? " on" : "")} onClick={() => setSel({ kind: "bank" })}>
+              <b title="Bank Visual">★ Bank Visual</b>
+              <span className="ref-meta">{allBeats.length} visual dari semua referensi</span>
+            </div>
+            <div className="ref-gap" aria-hidden />
+            {data.isPending ? <div className="loading">Memuat…</div> : null}
+            {data.error ? <div className="empty">Gagal memuat. Coba muat ulang halaman.</div> : null}
+            {refs.map((r) => (
+              <div key={r.id} className={"ref-row" + (isOn({ kind: "ref", id: r.id }) ? " on" : "")} onClick={() => openRef(r, { t: 0 })}>
+                <span className="ref-title" title={r.judul}>
+                  {r.judul}
+                </span>
+                <span className="ref-meta">
                   {fmtT(r.durasi)} · {r.adaVo ? "ada VO" : "tanpa VO"} · {r.bahasa}
                 </span>
-              </span>
-            </div>
-          ))}
-          {pending.map((f) => (
-            <div key={f} className={"it" + (isOn({ kind: "new", file: f }) ? " on" : "")} onClick={() => setSel({ kind: "new", file: f })}>
-              <span>
-                {f}
-                <br />
+              </div>
+            ))}
+            {pending.map((f) => (
+              <div key={f} className={"ref-row" + (isOn({ kind: "new", file: f }) ? " on" : "")} onClick={() => setSel({ kind: "new", file: f })}>
+                <span className="ref-title" title={f}>
+                  {f}
+                </span>
                 <span className="badge-new">belum dianalisa</span>
-              </span>
+              </div>
+            ))}
+            <div className="hint2 ref-foot">
+              Taruh video baru di folder referensi organisasi pada Synckerja Agent, terus minta Claude: <b>"analisa referensi baru"</b>.
             </div>
-          ))}
-          <div className="hint2" style={{ marginTop: 12 }}>
-            Taruh video baru di folder <b>referensi</b>, terus minta Claude: <b>"analisa referensi baru"</b>.
           </div>
         </div>
         <div className="pmr">
@@ -270,7 +282,7 @@ export function ReferenceTab({ headLeft }: Props) {
               <h2>{sel.file}</h2>
               <div className="sub">Belum dianalisa. Minta Claude: <b>"analisa referensi baru"</b>.</div>
               <div className="refw">
-                <RefVideo file={sel.file} folder={folder} open={referensiFolder.open} onConnect={connect} jump={null} />
+                <RefVideo file={sel.file} organizationId={organizationId ?? null} root={root} jump={null} />
               </div>
             </>
           ) : current ? (
@@ -281,13 +293,15 @@ export function ReferenceTab({ headLeft }: Props) {
               </div>
               <RefDetail
                 r={current}
-                folder={folder}
-                open={referensiFolder.open}
-                onConnect={connect}
+                organizationId={organizationId ?? null}
+                root={root}
                 jump={jump}
                 setJump={setJumpLoop}
                 beatCard={(x) => beatCard(current, x, false)}
                 motionCard={(x) => motionCard(current, x, false)}
+                tonePinned={pinnedTone?.sumber === current.id}
+                pinning={styleSaving}
+                onPinTone={(tone) => void pinTone(current, tone)}
               />
             </>
           ) : (

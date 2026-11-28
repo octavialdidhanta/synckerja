@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useCurrentUserRole } from "@/shared/hooks/useCurrentUserRole";
 import { supabase } from "@/shared/lib/supabaseClient";
-import { ago, anthropicCredit, deviceLink, JOB_STATUS, sortJobs, stillsPath, tokenState, toolList, uploadSkippedNote, visibleDevices } from "./agentData";
+import { ago, anthropicCredit, anthropicKeyRejected, deviceLink, JOB_STATUS, sortJobs, stillsPath, tokenState, toolList, uploadSkippedNote, visibleDevices } from "./agentData";
 import {
   useAgentDevices,
   useAgentJobActions,
@@ -219,7 +219,8 @@ export function AgentTab({ headLeft }: Props) {
                 });
                 const online = link === "online";
                 const tools = toolList(d.tools);
-                const missing = tools.filter((t) => !t.ok);
+                const keyRejected = online && anthropicKeyRejected(d.tools);
+                const missing = tools.filter((t) => !t.ok && !(keyRejected && t.key === "anthropic_key"));
                 const credit = online ? anthropicCredit(d.tools) : null;
                 return (
                   <div key={row.device_id} className="dev">
@@ -258,6 +259,9 @@ export function AgentTab({ headLeft }: Props) {
                     {missing.length > 0 && (
                       <p className="note">Belum lengkap: {missing.map((t) => toolLabel(t.key)).join(", ")}.</p>
                     )}
+                    {keyRejected ? (
+                      <p className="bad">Kunci Anthropic ditolak. Tempel kunci baru di ikon Synckerja, menu Pengaturan.</p>
+                    ) : null}
                     {credit && (
                       <div className="warn credit">
                         <span>

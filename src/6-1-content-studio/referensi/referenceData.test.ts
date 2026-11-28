@@ -49,7 +49,14 @@ describe("referenceData", () => {
     expect(r4.beats[0]).toMatchObject({ index: 0, hook: true, thumbPath: "org/thumbs/references/r4/refb_r4_00.jpg", sate: { produk: "sate-kambing" } });
     expect(r4.mg[0]).toMatchObject({ cara: "Remotion", samplePath: "org/thumbs/references/r4/refmg_r4_00_sate.jpg", font: { mirip: ["Poppins Bold", "Montserrat Bold"] } });
     expect(r4.mg[2].jenis).toBe("Lainnya");
-    expect(parseReference("r9", {})).toMatchObject({ judul: "r9", beats: [], mg: [], vo: [] });
+    expect(r4.tone).toBeNull();
+    expect(parseReference("r9", {})).toMatchObject({ judul: "r9", beats: [], mg: [], vo: [], tone: null });
+    expect(
+      parseReference("r4", {
+        judul: "Ada tone",
+        tone: { at: 2, ugc: "warm practical light", cine: "filmic tungsten", swatches: [{ nama: "Amber", hex: "#C45A2A" }] },
+      }).tone,
+    ).toMatchObject({ sumber: "r4", at: 2, ugc: "warm practical light", swatches: [{ nama: "Amber", hex: "#C45A2A" }] });
   });
 
   it("orders motion graphic filters like the step list, with counts", () => {

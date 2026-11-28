@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useOrgBootstrapPending } from "@/shared/auth/hooks/useOrgBootstrapPending";
 import { isFilled, type LocationItem, type MenuItem, type OrgMenuFieldDef } from "../library/libraryData";
 import { useLibraryData } from "../library/useLibraryData";
+import { useReferenceData } from "../referensi/useReferenceData";
+import { lookFileName, parseToneBody, ugcColorText, type Tone } from "../referensi/tone";
+import { downloadLookFrameFromUrl } from "../referensi/toneSample";
+import { loadReferensiFolder, referensiPlayUrl } from "../referensi/referensiPlay";
+import { useStyleData } from "../referensi/useStyleData";
 import {
   allPhotos,
   buildFlowPrompt,
@@ -22,6 +28,7 @@ import {
   editShotMeta,
   resetShot,
   setJobArchived,
+  setJobCapture,
   setShotDone,
   type ShotDoc,
   type ShotMetaPatch,
@@ -45,6 +52,17 @@ interface Props {
   headLeft: React.ReactNode;
 }
 
+async function downloadPinnedLook(
+  organizationId: string,
+  references: Array<{ id: string; file: string }>,
+  tone: Tone | null,
+): Promise<void> {
+  if (!tone) return;
+  const ref = references.find((r) => r.id === tone.sumber);
+  if (!ref?.file) throw new Error("missing-video");
+  await downloadLookFrameFromUrl(referensiPlayUrl(organizationId, ref.file), tone.at, lookFileName(tone.sumber));
+}
+
 const QUICK = "quick";
 const key = (j: ShotJob, s: Shot) => `${j.id}|${s.id}`;
 
@@ -53,7 +71,26 @@ const SAVE_DELAY_MS = 500;
 export function ShotListTab({ headLeft }: Props) {
   const lib = useLibraryData();
   const shots = useShotData();
+  const refs = useReferenceData();
+  const style = useStyleData();
+  const { organizationId } = useOrgBootstrapPending();
+  const [folderReady, setFolderReady] = useState(false);
+  const tone = parseToneBody(style.data?.find((row) => row.field_key === "tone")?.body ?? "");
   const { saveJob, status } = useShotSave();
+  useEffect(() => {
+    if (!organizationId) {
+      setFolderReady(false);
+      return;
+    }
+    let cancelled = false;
+    setFolderReady(false);
+    void loadReferensiFolder(organizationId).then((result) => {
+      if (!cancelled) setFolderReady(result.root === "ready");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [organizationId]);
   const menus = useMemo(() => lib.data?.menus ?? [], [lib.data]);
   const locs = useMemo(() => lib.data?.locations ?? [], [lib.data]);
   const jobs = useMemo(() => shots.data?.jobs ?? [], [shots.data]);
@@ -180,6 +217,10 @@ export function ShotListTab({ headLeft }: Props) {
       if (arsip && picked?.job.id === job.id) setSelKey(QUICK);
       void run(job.id, (doc) => ({ doc: setJobArchived(doc, arsip) }));
     },
+    capture: (job: ShotJob, rekam: "ugc" | "cinematic") => {
+      if (job.rekam === rekam) return;
+      void run(job.id, (doc) => ({ doc: setJobCapture(doc, rekam) }));
+    },
   };
 
   const loading = lib.isPending || shots.isPending;
@@ -189,31 +230,35 @@ export function ShotListTab({ headLeft }: Props) {
     <>
       <header className="ck-head">{headLeft}</header>
       <div className="pmw">
-        <div className="pml">
-          <div className="lh">
-            <span>Shot List</span>
+        <div className="pml shot-list">
+          <div className="shot-list-top">
+            <div className="lh">
+              <span>Shot List</span>
+            </div>
+            <div className={"it si" + (selKey === QUICK ? " on" : "")} onClick={() => setSelKey(QUICK)}>
+              <span>⚡ Shot cepat (tanpa job)</span>
+            </div>
           </div>
-          <div className={"it si" + (selKey === QUICK ? " on" : "")} onClick={() => setSelKey(QUICK)}>
-            <span>⚡ Shot cepat (tanpa job)</span>
+          <div className="shot-rows seamless-scroll">
+            {loading ? <div className="loading">Memuat…</div> : null}
+            {failed ? <div className="empty">Gagal memuat. Coba muat ulang halaman.</div> : null}
+            {shots.data && !active.length ? (
+              <div className="hint2">Belum ada job aktif. Minta Claude bikinin shot list dari content plan.</div>
+            ) : null}
+            {active.map((j) => (
+              <JobList key={j.id} job={j} menus={menus} selKey={selKey} onPick={setSelKey} actions={jobActions} footage={shots.data?.footage?.[j.id]} />
+            ))}
+            {archived.length ? (
+              <details className="arsip" open={Boolean(picked?.job.arsip)}>
+                <summary>Arsip ({archived.length})</summary>
+                {archived.map((j) => (
+                  <JobList key={j.id} job={j} menus={menus} selKey={selKey} onPick={setSelKey} actions={jobActions} footage={shots.data?.footage?.[j.id]} />
+                ))}
+              </details>
+            ) : null}
           </div>
-          {loading ? <div className="loading">Memuat…</div> : null}
-          {failed ? <div className="empty">Gagal memuat. Coba muat ulang halaman.</div> : null}
-          {shots.data && !active.length ? (
-            <div className="hint2">Belum ada job aktif. Minta Claude bikinin shot list dari content plan.</div>
-          ) : null}
-          {active.map((j) => (
-            <JobList key={j.id} job={j} menus={menus} selKey={selKey} onPick={setSelKey} actions={jobActions} footage={shots.data?.footage?.[j.id]} />
-          ))}
-          {archived.length ? (
-            <details className="arsip" open={Boolean(picked?.job.arsip)}>
-              <summary>Arsip ({archived.length})</summary>
-              {archived.map((j) => (
-                <JobList key={j.id} job={j} menus={menus} selKey={selKey} onPick={setSelKey} actions={jobActions} footage={shots.data?.footage?.[j.id]} />
-              ))}
-            </details>
-          ) : null}
         </div>
-        <div className="pmr">
+        <div className="pmr shot-pane">
           {draft && lib.data && shots.data ? (
             <Rakit
               key={selKey}
@@ -228,6 +273,9 @@ export function ShotListTab({ headLeft }: Props) {
               actions={actions}
               status={status}
               notice={notice}
+              tone={tone}
+              folderReady={folderReady}
+              onDownloadLook={() => downloadPinnedLook(organizationId ?? "", refs.data?.refs ?? [], tone)}
             />
           ) : null}
         </div>
@@ -247,6 +295,7 @@ interface ShotActions {
 interface JobActions {
   add: (job: ShotJob, judul: string) => void;
   archive: (job: ShotJob, arsip: boolean) => void;
+  capture: (job: ShotJob, rekam: "ugc" | "cinematic") => void;
 }
 
 function JobList({
@@ -267,6 +316,11 @@ function JobList({
 }) {
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
+  const [open, setOpen] = useState(true);
+  const hasSel = job.shots.some((s) => key(job, s) === selKey);
+  useEffect(() => {
+    if (hasSel) setOpen(true);
+  }, [hasSel]);
   const dn = job.shots.filter((s) => s.done).length;
   const n = job.shots.length;
   const clipsOf = (s: { id: string }) => footage?.[s.id.toUpperCase()] ?? 0;
@@ -280,10 +334,10 @@ function JobList({
   };
   return (
     <>
-      <div className="jh">
-        <span className="jt" title={job.judul}>
-          {job.judul}
-        </span>
+      <div className={"jh" + (open ? " open" : "")}>
+        <button type="button" className="shot-fold" aria-expanded={open} title={job.judul} onClick={() => setOpen((v) => !v)}>
+          <span className="jt">{job.judul}</span>
+        </button>
         {n ? <span className={"jc" + (dn === n ? " ok" : "")}>{`${dn}/${n}`}</span> : null}
         {n && withClips ? (
           <span className={"jc fg" + (withClips === n ? " ok" : "")} title="Shot yang sudah ada footage barunya (ditautkan Agent)">
@@ -291,7 +345,15 @@ function JobList({
           </span>
         ) : null}
         {job.arsip ? null : (
-          <button type="button" className="ib" title="Tambah shot" onClick={() => setAdding((v) => !v)}>
+          <button
+            type="button"
+            className="ib"
+            title="Tambah shot"
+            onClick={() => {
+              setOpen(true);
+              setAdding((v) => !v);
+            }}
+          >
             ＋
           </button>
         )}
@@ -305,8 +367,16 @@ function JobList({
             {job.arsip ? "↩" : "🗄"}
           </button>
         )}
+        <div className="shot-rekam" role="group" aria-label="Cara rekam">
+          <button type="button" className={"chip" + (job.rekam !== "cinematic" ? " on" : "")} onClick={() => actions.capture(job, "ugc")}>
+            UGC
+          </button>
+          <button type="button" className={"chip" + (job.rekam === "cinematic" ? " on" : "")} onClick={() => actions.capture(job, "cinematic")}>
+            Sinematik
+          </button>
+        </div>
       </div>
-      {adding ? (
+      {open && adding ? (
         <div className="addf">
           <input
             autoFocus
@@ -326,29 +396,36 @@ function JobList({
           </button>
         </div>
       ) : null}
-      {job.shots.map((s) => {
+      {open
+        ? job.shots.map((s) => {
         const k = key(job, s);
         const mi = missingMenus(s, menus);
         return (
-          <div key={k} className={"it si" + (k === selKey ? " on" : "") + (s.done ? " dn" : "")} onClick={() => onPick(k)}>
-            <span>
-              {s.id} — {s.judul}
+          <div key={k} className={"it si shot-row" + (k === selKey ? " on" : "") + (s.done ? " dn" : "")} onClick={() => onPick(k)}>
+            <span className="shot-id">{s.id}</span>
+            <span className="shot-title" title={s.judul}>
+              {s.judul}
             </span>
-            {clipsOf(s) ? (
-              <span className="fgm" title={`${clipsOf(s)} footage baru untuk shot ini`}>
-                🎞{clipsOf(s) > 1 ? clipsOf(s) : ""}
-              </span>
-            ) : null}
-            {s.done ? (
-              <span className="okm">✓</span>
-            ) : mi.length ? (
-              <span className="wk" title="Produk belum ada di katalog">
-                ⚠
+            {clipsOf(s) || s.done || mi.length ? (
+              <span className="shot-meta">
+                {clipsOf(s) ? (
+                  <span className="fgm" title={`${clipsOf(s)} footage baru untuk shot ini`}>
+                    🎞{clipsOf(s) > 1 ? clipsOf(s) : ""}
+                  </span>
+                ) : null}
+                {s.done ? (
+                  <span className="okm">✓</span>
+                ) : mi.length ? (
+                  <span className="wk" title="Produk belum ada di katalog">
+                    ⚠
+                  </span>
+                ) : null}
               </span>
             ) : null}
           </div>
         );
-      })}
+      })
+        : null}
     </>
   );
 }
@@ -365,6 +442,9 @@ function Rakit({
   actions,
   status,
   notice,
+  tone,
+  folderReady,
+  onDownloadLook,
 }: {
   fields: PromptFields;
   menus: MenuItem[];
@@ -377,6 +457,9 @@ function Rakit({
   actions: ShotActions | null;
   status: ShotSaveStatus;
   notice: string | null;
+  tone: Tone | null;
+  folderReady: boolean;
+  onDownloadLook: () => Promise<void>;
 }) {
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -397,6 +480,8 @@ function Rakit({
     angles: draft.angles,
     curArea: draft.curArea,
     shotArea: picked?.shot.area,
+    capture: picked?.job.rekam === "cinematic" ? "cinematic" : "ugc",
+    tone,
     missingMenus: missing,
     allMenus: menus,
     menuFieldDefs,
@@ -487,40 +572,41 @@ function Rakit({
 
   const s = picked?.shot;
   return (
-    <div style={{ maxWidth: 980, width: "100%" }}>
+    <div className="flow-pane">
+      <div className="flow-setup">
       {s && picked ? (
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
-          <div>
-            <h2>
-              {s.id} — {s.judul}
-            </h2>
-            <div className="sub">
-              {picked.job.judul}
-              {s.timing ? ` · detik ${s.timing}` : ""}
+        <header className="shot-head">
+          <div className="shot-head-top">
+            <span className="shot-head-id">{s.id}</span>
+            <div className="shot-head-copy">
+              <div className="shot-head-title-row">
+                <h2 title={s.judul}>{s.judul}</h2>
+                <div className="shot-head-bar">{actions ? <ShotBar shot={s} actions={actions} /> : null}</div>
+              </div>
+              <p className="shot-head-meta">
+                <span className="shot-head-job" title={picked.job.judul}>
+                  {picked.job.judul}
+                </span>
+                {s.timing ? <span>detik {s.timing}</span> : null}
+                <span className={"ssb " + status}>{SAVE_LABEL[status]}</span>
+              </p>
               {s.vo ? (
-                <>
-                  <br />
-                  <i>VO: {s.vo}</i>
-                </>
+                <p className="shot-head-vo" title={s.vo}>
+                  VO: {s.vo}
+                </p>
               ) : null}
             </div>
           </div>
-          {actions ? <ShotBar shot={s} actions={actions} /> : null}
-        </div>
+        </header>
       ) : (
-        <>
+        <div className="flow-setup-head">
           <h2>Rakit prompt Google Flow</h2>
-          <div className="sub">Pilih menu dan lokasi, tulis action-nya, lalu copy. Teks deskripsi dipakai apa adanya.</div>
-        </>
+          <span className="flow-setup-note">Shot cepat tidak disimpan</span>
+        </div>
       )}
       {notice ? <div className="note">{notice}</div> : null}
-      {s ? (
-        <div className={"ssb " + status}>{SAVE_LABEL[status]}</div>
-      ) : (
-        <div className="hint2">Shot cepat nggak disimpan. Copy prompt tetap bisa dipakai.</div>
-      )}
 
-      <div className="fr">
+      <div className="fr flow-fields">
         <div>
           <label>Produk</label>
           <select value={draft.menuIds[0] ?? ""} onChange={(e) => setMainMenu(e.target.value)}>
@@ -544,8 +630,6 @@ function Rakit({
             ))}
           </select>
         </div>
-      </div>
-      <div className="fr">
         <div>
           <label>Orangnya ngomong?</label>
           <select value={draft.talk} onChange={(e) => update({ talk: e.target.value as Talk })}>
@@ -562,23 +646,24 @@ function Rakit({
           </select>
         </div>
       </div>
+      {areas.length ? (
+        <div className="ach">
+          <span>Area foto</span>
+          {["", ...areas].map((a) => (
+            <button
+              key={a || "__all"}
+              type="button"
+              className={"chip" + (a === draft.curArea ? " on" : "")}
+              onClick={() => update({ curArea: a, sel: null })}
+            >
+              {a || "Semua foto"}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      </div>
 
       <div className="rf">
-        {areas.length ? (
-          <div className="ach">
-            <span>Pilih cepat per area:</span>
-            {["", ...areas].map((a) => (
-              <button
-                key={a || "__all"}
-                type="button"
-                className={"chip" + (a === draft.curArea ? " on" : "")}
-                onClick={() => update({ curArea: a, sel: null })}
-              >
-                {a || "Semua foto"}
-              </button>
-            ))}
-          </div>
-        ) : null}
         {!all.length ? (
           <>
             <div className="gt">Foto referensi untuk Flow</div>
@@ -586,14 +671,6 @@ function Rakit({
           </>
         ) : (
           <>
-            <div className="gt">
-              Foto referensi untuk Flow — {refs.length} dari {all.length} dipakai
-            </div>
-            <div className="hint2">
-              Klik kotak di pojok kiri foto buat <b>pakai / lepas</b>. Prompt otomatis ngikutin foto yang dipakai. Masukin ke
-              Flow cuma foto yang dipakai: klik ikon download (nama file asli) → upload/seret ke Flow. <b>@nama-file</b>{" "}
-              sekalian ke-copy buat ditempel di prompt.
-            </div>
             <div className="rfg">
               {all.map((p) => {
                 const on = sel.has(p.file);
@@ -673,6 +750,28 @@ function Rakit({
           </>
         )}
       </div>
+      {tone ? (
+        <div className="hint2 tone-prompt">
+          {picked?.job.rekam === "cinematic" ? (
+            <>
+              Warna sinematik: {tone.cine || "—"}
+              <button
+                type="button"
+                className="mini"
+                disabled={!folderReady}
+                title={folderReady ? "Unduh frame grade untuk dilampirkan di Flow" : "Synckerja Agent harus jalan dan folder referensi sudah diatur"}
+                onClick={() => {
+                  void onDownloadLook().catch(() => setToast("Frame tidak bisa diunduh. Pastikan Synckerja Agent jalan dan folder referensi sudah diatur."));
+                }}
+              >
+                Unduh {lookFileName(tone.sumber)}
+              </button>
+            </>
+          ) : (
+            <>Warna UGC: {ugcColorText(tone.ugc) || "—"}</>
+          )}
+        </div>
+      ) : null}
       <pre className="out">{result.text}</pre>
       {toast ? <div className="toast">{toast}</div> : null}
     </div>
