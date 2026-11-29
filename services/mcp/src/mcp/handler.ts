@@ -539,7 +539,7 @@ import type { ToolCallOutcome } from "../db/toolGate";
 import { filterTools, isToolVisible } from "./filterTools";
 import { MCP_SERVER_INSTRUCTIONS } from "./instructions";
 import type { McpToolName } from "./registry";
-import { checkShotlistShots, normalizeShotlistDocument, SHOTLIST_CHECK_NEXT_STEP } from "../tools/catalog/shotlistShots";
+import { catalogShotFotoLookup, checkShotlistShots, loadAndFillShotFotos, normalizeShotlistDocument, SHOTLIST_CHECK_NEXT_STEP } from "../tools/catalog/shotlistShots";
 
 export type McpReadDeps = {
   listContentPlans: (ctx: McpAuthContext) => Promise<ContentPlanRow[]>;
@@ -1806,11 +1806,14 @@ async function runTool(
       // Same checks the save runs (table shape, row count), so a bad brief fails before the yes.
       buildBriefMarkdown(briefWriteFrom(input).sequences);
       if ((input.caption?.trim().length ?? 0) > 2200) throw new Error("invalid_input");
-      const shotlistCheck = rawShotlist ? checkShotlistShots(rawShotlist) : null;
+      const preparedShotlist = rawShotlist
+        ? await loadAndFillShotFotos(rawShotlist, catalogShotFotoLookup(ctx, deps))
+        : null;
+      const shotlistCheck = preparedShotlist ? checkShotlistShots(preparedShotlist.document) : null;
       if (shotlistCheck?.errors.length) {
         return { error: "shotlist_check_failed", shotlist_check: shotlistCheck, next_step: SHOTLIST_CHECK_NEXT_STEP };
       }
-      const shotlist = rawShotlist ? normalizeShotlistDocument(rawShotlist) : undefined;
+      const shotlist = preparedShotlist ? normalizeShotlistDocument(preparedShotlist.document) : undefined;
       const pillarMonth = monthOfPostDate(input.post_date);
       const pillar = chosenPillar(await deps.listContentPillarBalance(ctx, pillarMonth), input.content_pillar_id);
       if (!pillar) {
@@ -1834,6 +1837,7 @@ async function runTool(
         pillar: { ...pillar, month: pillarMonth },
         rows: input.sequences.reduce((sum, sequence) => sum + sequence.shots.length, 0),
         shotlist: shotlist ? { judul: typeof shotlist.judul === "string" ? shotlist.judul : null, shots: shotlist.shots.length } : null,
+        ...(preparedShotlist?.filled.length ? { fotos_filled: preparedShotlist.filled } : {}),
         ...(shotlistCheck?.warnings.length ? { shotlist_check: shotlistCheck } : {}),
         claim_check: claimCheck,
         ...signed,
@@ -2144,7 +2148,13 @@ async function runTool(
     case "catalog.reference.upsert":
       return applyCatalogReferenceUpsertResult(ctx, args, deps.verifyFootageConfirmation, deps.applyCatalogReferenceUpsert);
     case "catalog.shotlist.upsert.preview": {
-      const out = await previewCatalogShotlistUpsertResult(ctx, args, deps.previewCatalogShotJobUpsert, deps.signFootageConfirmation);
+      const out = await previewCatalogShotlistUpsertResult(
+        ctx,
+        args,
+        deps.previewCatalogShotJobUpsert,
+        deps.signFootageConfirmation,
+        catalogShotFotoLookup(ctx, deps),
+      );
       if (out.error) return out;
       const doc = (args as { document?: { shots?: unknown } } | null)?.document;
       const claimCheck = await safeClaimCheck(ctx, shotlistVisualParts(doc?.shots), deps);

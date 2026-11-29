@@ -9,6 +9,9 @@
  * - angle, bicara, done, def: filled here when missing (def = the shot's own values, what "Reset ke default" restores).
  */
 
+import type { McpAuthContext } from "../../authz/context";
+import type { CatalogAddress, CatalogLocation, CatalogProduct, CatalogTalentList } from "../../db/catalog";
+
 type Doc = Record<string, unknown>;
 
 export interface ShotlistFinding {
@@ -33,6 +36,179 @@ function idOf(shot: Doc, i: number): string {
   return typeof shot.id === "string" && shot.id.trim() ? shot.id.trim() : `#${i + 1}`;
 }
 
+export type ShotFotoProduct = { id: string; name: string; aliases?: string[]; photos: string[] };
+export type ShotFotoLocation = {
+  id: string;
+  name: string;
+  photos: Array<{ file: string; areas: string[]; position: number }>;
+};
+export type ShotFotoTalent = { id: string; name: string; photos: string[] };
+
+export type ShotFotoCatalog = {
+  products: ShotFotoProduct[];
+  locations: ShotFotoLocation[];
+  talents: ShotFotoTalent[];
+};
+
+export type ShotFotoLookup = {
+  product: (key: string) => Promise<ShotFotoProduct | null>;
+  location: (key: string) => Promise<ShotFotoLocation | null>;
+  talents: () => Promise<ShotFotoTalent[]>;
+};
+
+export type FotosFilled = { id: string; fotos: string[] };
+
+function named(value: unknown): string[] {
+  if (typeof value === "string" && value.trim()) return [value.trim()];
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim());
+}
+
+function sameName(left: string, right: string): boolean {
+  return left.trim().toLowerCase() === right.trim().toLowerCase();
+}
+
+function findNamed<T extends { id: string; name: string; aliases?: string[] }>(rows: T[], key: string): T | undefined {
+  return rows.find((row) => sameName(row.id, key) || sameName(row.name, key) || (row.aliases ?? []).some((alias) => sameName(alias, key)));
+}
+
+function uniqueFiles(files: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const file of files) {
+    const trimmed = file.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+/** Product photos, one location photo of the shot area, and named talent photos. Null when the catalog cannot fill the shot. */
+function fotosFromCatalog(shot: Doc, doc: Doc, catalog: ShotFotoCatalog): string[] | null {
+  const menus = named(shot.menu);
+  const lokasi = named(shot.lokasi)[0] ?? named(doc.lokasi)[0] ?? "";
+  const area = typeof shot.area === "string" ? shot.area.trim() : "";
+  if (!menus.length || !lokasi || !area) return null;
+  const products: ShotFotoProduct[] = [];
+  for (const menu of menus) {
+    const product = findNamed(catalog.products, menu);
+    if (!product) return null;
+    products.push(product);
+  }
+  const location = findNamed(catalog.locations, lokasi);
+  if (!location) return null;
+  const place = [...location.photos]
+    .sort((a, b) => a.position - b.position)
+    .find((photo) => photo.areas.some((name) => sameName(name, area)));
+  if (!place?.file.trim()) return null;
+  const talentFiles: string[] = [];
+  for (const key of named(shot.talent)) {
+    const person = findNamed(catalog.talents, key);
+    if (!person) return null;
+    talentFiles.push(...person.photos);
+  }
+  const fotos = uniqueFiles([...products.flatMap((product) => product.photos), place.file, ...talentFiles]);
+  return fotos.length ? fotos : null;
+}
+
+/** Shots that omit fotos get catalog files. A sent fotos list, including [], stays as sent. */
+export function fillMissingShotFotos<T extends Doc>(doc: T, catalog: ShotFotoCatalog): { document: T; filled: FotosFilled[] } {
+  const filled: FotosFilled[] = [];
+  const shots = shotsOf(doc).map((shot, i) => {
+    if (Array.isArray(shot.fotos) || "fotos" in shot) return shot;
+    const fotos = fotosFromCatalog(shot, doc, catalog);
+    if (!fotos) return shot;
+    filled.push({ id: idOf(shot, i), fotos });
+    return { ...shot, fotos };
+  });
+  return { document: { ...doc, shots } as T, filled };
+}
+
+/** Reads each menu, location, and the talent list once, then fills omitted fotos. */
+export async function loadAndFillShotFotos<T extends Doc>(
+  doc: T,
+  lookup: ShotFotoLookup,
+): Promise<{ document: T; filled: FotosFilled[] }> {
+  const products: ShotFotoProduct[] = [];
+  const locations: ShotFotoLocation[] = [];
+  const seenProducts = new Set<string>();
+  const seenLocations = new Set<string>();
+  let talents: ShotFotoTalent[] | null = null;
+  const jobLokasi = named(doc.lokasi)[0] ?? "";
+  for (const shot of shotsOf(doc)) {
+    if (Array.isArray(shot.fotos) || "fotos" in shot) continue;
+    for (const menu of named(shot.menu)) {
+      const key = menu.toLowerCase();
+      if (seenProducts.has(key)) continue;
+      seenProducts.add(key);
+      const product = await lookup.product(menu);
+      if (product) products.push(product);
+    }
+    const lokasi = named(shot.lokasi)[0] ?? jobLokasi;
+    if (lokasi) {
+      const key = lokasi.toLowerCase();
+      if (!seenLocations.has(key)) {
+        seenLocations.add(key);
+        const location = await lookup.location(lokasi);
+        if (location) locations.push(location);
+      }
+    }
+    if (named(shot.talent).length && !talents) talents = await lookup.talents();
+  }
+  return fillMissingShotFotos(doc, { products, locations, talents: talents ?? [] });
+}
+
+function missingCatalog(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message === "not_found" || message === "invalid_input";
+}
+
+/** Catalog reads for a shot-list preview. A missing menu, location, or person is null, not a thrown error. */
+export function catalogShotFotoLookup(
+  ctx: McpAuthContext,
+  deps: {
+    getCatalogProduct: (ctx: McpAuthContext, address: CatalogAddress) => Promise<CatalogProduct>;
+    getCatalogLocation: (ctx: McpAuthContext, address: CatalogAddress) => Promise<CatalogLocation>;
+    listCatalogTalents: (ctx: McpAuthContext) => Promise<CatalogTalentList>;
+  },
+): ShotFotoLookup {
+  const read = async <T>(load: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await load();
+    } catch (error) {
+      if (missingCatalog(error)) return null;
+      throw error;
+    }
+  };
+  const files = (photos: Array<{ file_path: string; position: number }>) =>
+    [...photos].sort((a, b) => a.position - b.position).map((photo) => photo.file_path);
+  return {
+    async product(key) {
+      const row = (await read(() => deps.getCatalogProduct(ctx, { id: key })))
+        ?? (await read(() => deps.getCatalogProduct(ctx, { name: key })));
+      if (!row) return null;
+      return { id: row.id, name: row.name, aliases: row.aliases ?? [], photos: files(row.photos ?? []) };
+    },
+    async location(key) {
+      const row = (await read(() => deps.getCatalogLocation(ctx, { id: key })))
+        ?? (await read(() => deps.getCatalogLocation(ctx, { name: key })));
+      if (!row) return null;
+      return {
+        id: row.id,
+        name: row.name,
+        photos: [...(row.photos ?? [])]
+          .sort((a, b) => a.position - b.position)
+          .map((photo) => ({ file: photo.file_path, areas: photo.areas ?? [], position: photo.position })),
+      };
+    },
+    async talents() {
+      const list = await deps.listCatalogTalents(ctx);
+      return (list.talents ?? []).map((person) => ({ id: person.id, name: person.name, photos: files(person.photos ?? []) }));
+    },
+  };
+}
+
 export function checkShotlistShots(doc: Doc): ShotlistCheck {
   const noFotos: string[] = [];
   const noAction: string[] = [];
@@ -52,9 +228,9 @@ export function checkShotlistShots(doc: Doc): ShotlistCheck {
       code: "shot_fotos_missing",
       shots: noFotos,
       message:
-        "Every shot needs fotos: the catalog photo files it uses (file_path from the product, location, and talent catalogs), "
-        + "usually the product photos plus one location photo plus the checked talent photos. Use [] only for a shot filmed with a phone "
-        + "without a reference photo. Without fotos Content Studio selects every photo of the area.",
+        "These shots have no fotos, and menu, lokasi, or area does not match the catalog, so the photos could not be filled. "
+        + "Use a menu, lokasi, and area that exist (the server then adds the product photos, one location photo of that area, and talent photos when talent is named), "
+        + "or send fotos yourself. [] is only for a phone shot with no reference photo.",
     });
   }
   if (noAction.length) {
@@ -95,4 +271,5 @@ export function normalizeShotlistDocument<T extends Doc>(doc: T): T {
 }
 
 export const SHOTLIST_CHECK_NEXT_STEP =
-  "Nothing was previewed. Fix every item in errors (add fotos and action to the listed shots), then preview again.";
+  "Nothing was previewed. Fix every item in errors. A shot without fotos needs a menu, lokasi, and area that exist in the catalog, "
+  + "or an explicit fotos list. Every shot still needs an action. Then preview again.";
