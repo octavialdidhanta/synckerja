@@ -196,8 +196,11 @@ import {
   catalogInput,
   catalogResult,
   BRIEF_CREATE_PREVIEW_NEXT_STEP,
+  briefCreateConfirmRequest,
   briefCreateFromConfirmation,
+  briefCreateSavedNextStep,
   briefWriteFrom,
+  fillBriefFromStoryboard,
   createBriefInput,
   createBriefPreviewInput,
   createBriefResult,
@@ -216,6 +219,7 @@ import {
   getBriefVoiceResult,
   generateBriefVoiceInput,
   generateBriefVoiceResult,
+  queueBriefVoiceAfterCreate,
   cyclesInput,
   cyclesResult,
   departmentsInput,
@@ -536,7 +540,16 @@ import type { ToolCallOutcome } from "../db/toolGate";
 import { filterTools, isToolVisible } from "./filterTools";
 import { MCP_SERVER_INSTRUCTIONS } from "./instructions";
 import type { McpToolName } from "./registry";
-import { checkShotlistShots, normalizeShotlistDocument, SHOTLIST_CHECK_NEXT_STEP } from "../tools/catalog/shotlistShots";
+import {
+  applyShotlistDefaults,
+  catalogPresetPhotoLookup,
+  catalogShotFotoLookup,
+  checkShotlistShots,
+  loadAndFillShotFotos,
+  normalizeShotlistDocument,
+  SHOT_PRESET_UNKNOWN_NEXT_STEP,
+  SHOTLIST_CHECK_NEXT_STEP,
+} from "../tools/catalog/shotlistShots";
 
 export type McpReadDeps = {
   listContentPlans: (ctx: McpAuthContext) => Promise<ContentPlanRow[]>;
@@ -1799,15 +1812,30 @@ async function runTool(
     case "content.briefs.create.preview": {
       const parsed = createBriefPreviewInput.safeParse(args);
       if (!parsed.success) throw new Error("invalid_input");
-      const { shotlist: rawShotlist, ...input } = parsed.data;
+      const { shotlist: rawShotlist, ...parsedInput } = parsed.data;
+      const lines = fillBriefFromStoryboard(parsedInput, rawShotlist ?? null);
+      const input = lines.input;
+      const shotlistForCheck = lines.shotlist;
       // Same checks the save runs (table shape, row count), so a bad brief fails before the yes.
       buildBriefMarkdown(briefWriteFrom(input).sequences);
       if ((input.caption?.trim().length ?? 0) > 2200) throw new Error("invalid_input");
-      const shotlistCheck = rawShotlist ? checkShotlistShots(rawShotlist) : null;
+      const shotPhoto = catalogPresetPhotoLookup((address) => deps.getCatalogLocation(ctx, address));
+      const withDefaults = shotlistForCheck ? await applyShotlistDefaults(shotlistForCheck, shotPhoto) : null;
+      if (withDefaults?.unknownPresets.length) {
+        return {
+          error: "shot_preset_unknown",
+          shots: withDefaults.unknownPresets,
+          next_step: SHOT_PRESET_UNKNOWN_NEXT_STEP,
+        };
+      }
+      const preparedShotlist = withDefaults
+        ? await loadAndFillShotFotos(withDefaults.document, catalogShotFotoLookup(ctx, deps))
+        : null;
+      const shotlistCheck = preparedShotlist ? checkShotlistShots(preparedShotlist.document) : null;
       if (shotlistCheck?.errors.length) {
         return { error: "shotlist_check_failed", shotlist_check: shotlistCheck, next_step: SHOTLIST_CHECK_NEXT_STEP };
       }
-      const shotlist = rawShotlist ? normalizeShotlistDocument(rawShotlist) : undefined;
+      const shotlist = preparedShotlist ? normalizeShotlistDocument(preparedShotlist.document) : undefined;
       const pillarMonth = monthOfPostDate(input.post_date);
       const pillar = chosenPillar(await deps.listContentPillarBalance(ctx, pillarMonth), input.content_pillar_id);
       if (!pillar) {
@@ -1830,7 +1858,19 @@ async function runTool(
         title: input.title,
         pillar: { ...pillar, month: pillarMonth },
         rows: input.sequences.reduce((sum, sequence) => sum + sequence.shots.length, 0),
-        shotlist: shotlist ? { judul: typeof shotlist.judul === "string" ? shotlist.judul : null, shots: shotlist.shots.length } : null,
+        shotlist: shotlist
+          ? {
+            judul: typeof shotlist.judul === "string" ? shotlist.judul : null,
+            shots: Array.isArray(shotlist.shots) ? shotlist.shots.length : 0,
+          }
+          : null,
+        ...(preparedShotlist?.filled.length ? { fotos_filled: preparedShotlist.filled } : {}),
+        ...(lines.voiceOverFilled ? { voice_over_filled: input.voice_over } : {}),
+        ...(lines.shotLinesFilled.length ? { shot_lines_filled: lines.shotLinesFilled } : {}),
+        ...(withDefaults && Object.keys(withDefaults.defaultsApplied).length
+          ? { defaults_applied: withDefaults.defaultsApplied }
+          : {}),
+        ...(withDefaults?.presetsFilled.length ? { presets_filled: withDefaults.presetsFilled } : {}),
         ...(shotlistCheck?.warnings.length ? { shotlist_check: shotlistCheck } : {}),
         claim_check: claimCheck,
         ...signed,
@@ -1842,10 +1882,10 @@ async function runTool(
     case "content.briefs.create": {
       const parsed = createBriefToolInput.safeParse(args ?? {});
       if (!parsed.success) throw new Error("invalid_input");
-      if (parsed.data.confirm_token !== undefined) {
-        // The confirm path takes the token alone: what is saved is what the user was shown.
-        if (Object.keys(parsed.data).length !== 1) throw new Error("invalid_input");
-        const verified = await deps.verifyContentConfirmation(ctx, "content.briefs.create", parsed.data.confirm_token);
+      const confirm = briefCreateConfirmRequest(parsed.data);
+      if (confirm) {
+        // The confirm path takes the token (and optional generate_voice): what is saved is what the user was shown.
+        const verified = await deps.verifyContentConfirmation(ctx, "content.briefs.create", confirm.confirmToken);
         const { input, shotlist } = briefCreateFromConfirmation(verified.payload);
         const saved = await deps.createContentBriefConfirmed(ctx, briefWriteFrom(input), shotlist, verified.confirmId);
         const claimsUsed = await logClaimUses(ctx, deps, [...createBriefTextParts(input), ...shotlistVisualParts(shotlist?.shots)], {
@@ -1853,13 +1893,15 @@ async function runTool(
           refId: saved.id,
           label: saved.title,
         });
+        const voice = confirm.generateVoice
+          ? await queueBriefVoiceAfterCreate(ctx, saved.id, deps.getContentBrief, deps.generateBriefVoiceClip)
+          : null;
         return {
           saved: true,
           ...saved,
+          ...(voice ? { voice_status: voice } : {}),
           ...(claimsUsed.length ? { claims_used: claimsUsed } : {}),
-          next_step:
-            "Saved. Generate the voice over now with content.briefs.voice.generate (id, all_rows: true). "
-            + "Ask the user to approve the brief in Office now: an unapproved render waits on the laptop and goes up to the plan by itself once the brief is approved.",
+          next_step: briefCreateSavedNextStep(voice),
         };
       }
       const legacy = createBriefInput.safeParse(args);
@@ -2139,11 +2181,18 @@ async function runTool(
     case "catalog.reference.upsert":
       return applyCatalogReferenceUpsertResult(ctx, args, deps.verifyFootageConfirmation, deps.applyCatalogReferenceUpsert);
     case "catalog.shotlist.upsert.preview": {
-      const out = await previewCatalogShotlistUpsertResult(ctx, args, deps.previewCatalogShotJobUpsert, deps.signFootageConfirmation);
+      const out = await previewCatalogShotlistUpsertResult(
+        ctx,
+        args,
+        deps.previewCatalogShotJobUpsert,
+        deps.signFootageConfirmation,
+        catalogShotFotoLookup(ctx, deps),
+        catalogPresetPhotoLookup((address) => deps.getCatalogLocation(ctx, address)),
+      );
       if (out.error) return out;
-      const doc = (args as { document?: { shots?: unknown } } | null)?.document;
-      const claimCheck = await safeClaimCheck(ctx, shotlistVisualParts(doc?.shots), deps);
-      return claimCheck ? { ...out, claim_check: claimCheck } : out;
+      const { prepared_shots: preparedShots, ...shown } = out;
+      const claimCheck = await safeClaimCheck(ctx, shotlistVisualParts(preparedShots), deps);
+      return claimCheck ? { ...shown, claim_check: claimCheck } : shown;
     }
     case "catalog.shotlist.upsert":
       return applyCatalogShotlistUpsertResult(ctx, args, deps.verifyFootageConfirmation, deps.applyCatalogShotJobUpsert);

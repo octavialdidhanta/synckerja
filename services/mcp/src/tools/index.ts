@@ -100,8 +100,11 @@ export type { InventoryPurchaseOrderInput } from "./inventory/purchaseOrderCreat
 export { createPlanInput, createPlanResult } from "./content/plansCreate";
 export {
   BRIEF_CREATE_PREVIEW_NEXT_STEP,
+  briefCreateConfirmRequest,
   briefCreateFromConfirmation,
+  briefCreateSavedNextStep,
   briefWriteFrom,
+  fillBriefFromStoryboard,
   createBriefInput,
   createBriefPreviewInput,
   createBriefResult,
@@ -118,7 +121,7 @@ export {
 } from "./content/briefsUpdate";
 export { listBriefVoiceInput, listBriefVoiceResult } from "./content/briefsVoiceList";
 export { getBriefVoiceInput, getBriefVoiceResult } from "./content/briefsVoiceGet";
-export { generateBriefVoiceInput, generateBriefVoiceResult } from "./content/briefsVoiceGenerate";
+export { generateBriefVoiceInput, generateBriefVoiceResult, queueBriefVoiceAfterCreate } from "./content/briefsVoiceGenerate";
 export { updatePlanInput, updatePlanResult, updatePlanSchema } from "./content/plansUpdate";
 export { setPlanDriveLinkInput, setPlanDriveLinkResult } from "./content/planDriveLink";
 export {

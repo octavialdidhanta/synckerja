@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkShotlistShots, normalizeShotlistDocument } from "../src/tools/catalog/shotlistShots";
+import { checkShotlistShots, fillMissingShotFotos, normalizeShotlistDocument, type ShotFotoCatalog } from "../src/tools/catalog/shotlistShots";
 import { previewCatalogShotlistUpsertResult } from "../src/tools/catalog/libraryWrite";
 
 const TALENT = "THE TALENT (same person in every shot): an Indonesian man in his mid-30s.\nClose-up: he lifts the bone.";
@@ -84,5 +84,75 @@ describe("shot list shots", () => {
       (async () => ({ confirm_token: "t" })) as never,
     );
     expect((saved as unknown as { shots: Record<string, unknown>[] }).shots[0]).toMatchObject({ angle: 1, bicara: false, done: false });
+  });
+});
+
+const catalog: ShotFotoCatalog = {
+  products: [{ id: "sop-sumsum", name: "Sop Sumsum", photos: ["foto/sop-a.jpg", "foto/sop-b.jpg"] }],
+  locations: [{
+    id: "pik1",
+    name: "PIK1",
+    photos: [
+      { file: "foto/meja.jpg", areas: ["Ruang makan"], position: 2 },
+      { file: "foto/panggangan.jpg", areas: ["Panggangan"], position: 1 },
+      { file: "foto/panggangan-2.jpg", areas: ["Panggangan"], position: 3 },
+    ],
+  }],
+  talents: [{ id: "aldi", name: "Aldi", photos: ["foto/talent/aldi.jpg"] }],
+};
+
+describe("shot fotos filled from the catalog", () => {
+  it("fills product photos, the first location photo of the area, and a named talent", () => {
+    const { document, filled } = fillMissingShotFotos({
+      lokasi: "pik1",
+      shots: [{ id: "S01", action: "Bowl.", menu: "sop-sumsum", area: "Panggangan", talent: "Aldi" }],
+    }, catalog);
+    expect(filled).toEqual([{ id: "S01", fotos: ["foto/sop-a.jpg", "foto/sop-b.jpg", "foto/panggangan.jpg", "foto/talent/aldi.jpg"] }]);
+    expect((document.shots as unknown as Array<{ fotos: string[] }>)[0]?.fotos).toEqual(filled[0]?.fotos);
+  });
+
+  it("keeps a sent fotos list, including an empty phone shot, and adds no face when talent is omitted", () => {
+    const { document, filled } = fillMissingShotFotos({
+      shots: [
+        { id: "S01", menu: "sop-sumsum", lokasi: "pik1", area: "Panggangan", fotos: ["foto/chosen.jpg"] },
+        { id: "S02", menu: "sop-sumsum", lokasi: "pik1", area: "Panggangan", fotos: [] },
+        { id: "S03", menu: "sop-sumsum", lokasi: "pik1", area: "Panggangan" },
+      ],
+    }, catalog);
+    const shots = document.shots as Array<{ id: string; fotos?: string[] }>;
+    expect(shots[0]?.fotos).toEqual(["foto/chosen.jpg"]);
+    expect(shots[1]?.fotos).toEqual([]);
+    expect(shots[2]?.fotos).toEqual(["foto/sop-a.jpg", "foto/sop-b.jpg", "foto/panggangan.jpg"]);
+    expect(filled.map((row) => row.id)).toEqual(["S03"]);
+  });
+
+  it("leaves an unknown menu, location, or area unfilled so the check still fails", () => {
+    const missing = (shot: Record<string, unknown>) => {
+      const { document } = fillMissingShotFotos({ shots: [shot] }, catalog);
+      return checkShotlistShots(document).errors.map((error) => error.code);
+    };
+    expect(missing({ id: "S01", action: "Bowl.", menu: "rawon", lokasi: "pik1", area: "Panggangan" })).toEqual(["shot_fotos_missing"]);
+    expect(missing({ id: "S01", action: "Bowl.", menu: "sop-sumsum", lokasi: "pik9", area: "Panggangan" })).toEqual(["shot_fotos_missing"]);
+    expect(missing({ id: "S01", action: "Bowl.", menu: "sop-sumsum", lokasi: "pik1", area: "Dapur" })).toEqual(["shot_fotos_missing"]);
+  });
+
+  it("does not preview a shot list the catalog cannot fill", async () => {
+    let called = false;
+    const result = await previewCatalogShotlistUpsertResult(
+      { organizationId: "o" } as never,
+      { external_id: "7f2c78aa", document: { shots: [{ id: "S01", action: "Bowl.", menu: "rawon", lokasi: "pik1", area: "Panggangan" }] } },
+      async () => {
+        called = true;
+        return {} as never;
+      },
+      (async () => ({})) as never,
+      {
+        product: async () => null,
+        location: async () => null,
+        talents: async () => [],
+      },
+    );
+    expect(called).toBe(false);
+    expect(result.error).toBe("shotlist_check_failed");
   });
 });

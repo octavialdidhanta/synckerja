@@ -1,5 +1,14 @@
 import { z } from "zod";
-import { checkShotlistShots, normalizeShotlistDocument, SHOTLIST_CHECK_NEXT_STEP } from "./shotlistShots";
+import {
+  applyShotlistDefaults,
+  checkShotlistShots,
+  loadAndFillShotFotos,
+  normalizeShotlistDocument,
+  SHOT_PRESET_UNKNOWN_NEXT_STEP,
+  SHOTLIST_CHECK_NEXT_STEP,
+  type ShotFotoLookup,
+  type ShotPresetPhotoLookup,
+} from "./shotlistShots";
 import type { McpAuthContext } from "../../authz/context";
 import type {
   CatalogDocumentUpsertInput,
@@ -139,16 +148,37 @@ export async function previewCatalogShotlistUpsertResult(
   args: unknown,
   preview: (ctx: McpAuthContext, input: CatalogDocumentUpsertInput) => Promise<CatalogShotJobUpsertPreview>,
   sign: Sign,
+  fotos?: ShotFotoLookup,
+  preset: ShotPresetPhotoLookup = async () => null,
 ): Promise<Record<string, unknown>> {
   const parsed = shotlistUpsertPreviewInput.safeParse(args);
   if (!parsed.success) throw new Error("invalid_input");
-  const check = checkShotlistShots(parsed.data.document);
+  const defaults = await applyShotlistDefaults(parsed.data.document, preset);
+  if (defaults.unknownPresets.length) {
+    return {
+      error: "shot_preset_unknown",
+      shots: defaults.unknownPresets,
+      next_step: SHOT_PRESET_UNKNOWN_NEXT_STEP,
+    };
+  }
+  const prepared = fotos
+    ? await loadAndFillShotFotos(defaults.document, fotos)
+    : { document: defaults.document, filled: [] };
+  const check = checkShotlistShots(prepared.document);
   if (check.errors.length) {
     return { error: "shotlist_check_failed", shotlist_check: check, next_step: SHOTLIST_CHECK_NEXT_STEP };
   }
-  const row = await preview(ctx, { ...parsed.data, document: normalizeShotlistDocument(parsed.data.document) });
+  const document = normalizeShotlistDocument(prepared.document);
+  const row = await preview(ctx, { ...parsed.data, document });
   const out = await signed(ctx, "catalog.shotlist.upsert", row, sign, SHOTLIST_NEXT_STEP);
-  return check.warnings.length ? { ...out, shotlist_check: check } : out;
+  return {
+    ...out,
+    ...(prepared.filled.length ? { fotos_filled: prepared.filled } : {}),
+    ...(Object.keys(defaults.defaultsApplied).length ? { defaults_applied: defaults.defaultsApplied } : {}),
+    ...(defaults.presetsFilled.length ? { presets_filled: defaults.presetsFilled } : {}),
+    ...(check.warnings.length ? { shotlist_check: check } : {}),
+    prepared_shots: document.shots,
+  };
 }
 
 export function applyCatalogShotlistUpsertResult(

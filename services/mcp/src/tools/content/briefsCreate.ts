@@ -69,9 +69,98 @@ export const createBriefPreviewInput = createBriefInput.extend({
 /** content.briefs.create: the confirm_token from content.briefs.create.preview, or (older path) the brief itself. */
 export const createBriefToolInput = createBriefInput.partial().extend({
   confirm_token: z.string().min(1).max(200_000).optional(),
+  /** When true with confirm_token, voice clips start after the save and the reply does not wait for them. */
+  generate_voice: z.boolean().optional(),
 }).strict();
 
+/** A confirm_token save may also carry generate_voice. Any brief field beside the token is invalid_input. */
+export function briefCreateConfirmRequest(
+  data: { confirm_token?: string; generate_voice?: boolean },
+): { confirmToken: string; generateVoice: boolean } | null {
+  if (data.confirm_token === undefined) return null;
+  const extra = Object.keys(data).filter((key) => key !== "confirm_token" && key !== "generate_voice");
+  if (extra.length > 0) throw new Error("invalid_input");
+  return { confirmToken: data.confirm_token, generateVoice: data.generate_voice === true };
+}
+
 export type CreateBriefInput = z.infer<typeof createBriefInput>;
+
+/** A voice over the server built from the storyboard can be longer than the 2000 characters a client may send. */
+const storedBriefInput = createBriefInput.extend({
+  voice_over: z.string().max(20_000).optional(),
+});
+
+export type StoryboardLine = { vo: string; timing: string };
+
+export function storyboardLines(
+  sequences: Array<{ shots: Array<{ vo?: string; timing?: string }> }>,
+): StoryboardLine[] {
+  return sequences.flatMap((sequence) => sequence.shots.map((shot) => ({
+    vo: shot.vo?.trim() ?? "",
+    timing: shot.timing?.trim() ?? "",
+  })));
+}
+
+export function joinedVoiceOver(lines: StoryboardLine[]): string {
+  return lines.map((line) => line.vo).filter((vo) => vo.length > 0).join("\n");
+}
+
+export type ShotLineFilled = { id: string; vo?: string; timing?: string };
+
+function missingText(value: unknown): boolean {
+  return typeof value !== "string" || !value.trim();
+}
+
+function storyboardIndex(shot: Record<string, unknown>, fallback: number, count: number): number | null {
+  if (typeof shot.row === "number" && Number.isInteger(shot.row)) {
+    return shot.row >= 0 && shot.row < count ? shot.row : null;
+  }
+  return fallback >= 0 && fallback < count ? fallback : null;
+}
+
+/**
+ * Copy the storyboard into an empty voice over and into shot lines that omit vo or timing.
+ * Text the caller already sent stays. A shot with no matching row is left blank.
+ */
+export function fillBriefFromStoryboard<T extends {
+  voice_over?: string;
+  sequences: Array<{ shots: Array<{ vo?: string; timing?: string }> }>;
+}>(input: T, shotlist: Record<string, unknown> | null): {
+  input: T & { voice_over?: string };
+  shotlist: Record<string, unknown> | null;
+  voiceOverFilled: boolean;
+  shotLinesFilled: ShotLineFilled[];
+} {
+  const lines = storyboardLines(input.sequences);
+  const joined = joinedVoiceOver(lines);
+  const voiceOverFilled = missingText(input.voice_over) && joined.length > 0;
+  const nextInput = voiceOverFilled ? { ...input, voice_over: joined } : input;
+  if (!shotlist || !Array.isArray(shotlist.shots)) {
+    return { input: nextInput, shotlist, voiceOverFilled, shotLinesFilled: [] };
+  }
+  const shotLinesFilled: ShotLineFilled[] = [];
+  const shots = (shotlist.shots as Record<string, unknown>[]).map((shot, index) => {
+    const source = storyboardIndex(shot, index, lines.length);
+    if (source == null) return shot;
+    const line = lines[source]!;
+    const next: Record<string, unknown> = { ...shot };
+    const filled: ShotLineFilled = {
+      id: typeof shot.id === "string" && shot.id.trim() ? shot.id.trim() : `#${index + 1}`,
+    };
+    if (missingText(shot.vo) && line.vo) {
+      next.vo = line.vo;
+      filled.vo = line.vo;
+    }
+    if (missingText(shot.timing) && line.timing) {
+      next.timing = line.timing;
+      filled.timing = line.timing;
+    }
+    if (filled.vo === undefined && filled.timing === undefined) return shot;
+    shotLinesFilled.push(filled);
+    return next;
+  });
+  return { input: nextInput, shotlist: { ...shotlist, shots }, voiceOverFilled, shotLinesFilled };
+}
 
 export function briefWriteFrom(data: CreateBriefInput): ContentBriefWrite {
   const blank = (value: string | undefined) => value ?? "";
@@ -106,7 +195,7 @@ export function briefWriteFrom(data: CreateBriefInput): ContentBriefWrite {
 export type BriefCreatePayload = { input: CreateBriefInput; shotlist: Record<string, unknown> | null };
 
 export function briefCreateFromConfirmation(payload: Record<string, unknown>): BriefCreatePayload {
-  const input = createBriefInput.safeParse(payload.input);
+  const input = storedBriefInput.safeParse(payload.input);
   if (!input.success) throw new Error("confirmation_invalid");
   if (payload.shotlist == null) return { input: input.data, shotlist: null };
   const shotlist = briefShotlistDocument.safeParse(payload.shotlist);
@@ -116,11 +205,31 @@ export function briefCreateFromConfirmation(payload: Record<string, unknown>): B
 
 export const BRIEF_CREATE_PREVIEW_NEXT_STEP =
   "Nothing is saved yet. Show the brief (storyboard table, voice over, caption), the shot list, and every "
-  + "claim_check finding that is not terdaftar together in one message. Call content.briefs.create with only this confirm_token after the "
-  + "user clearly says yes; that one call saves the new content plan, its brief, and its shot list, or nothing. "
-  + "If the user changes anything, preview again. After saving, generate the voice over with "
-  + "content.briefs.voice.generate all_rows, and ask the user to approve the brief in Office now: an unapproved "
+  + "claim_check finding that is not terdaftar together in one message. Call content.briefs.create with this confirm_token and generate_voice true after the "
+  + "user clearly says yes; that one call saves the new content plan, its brief, and its shot list, or nothing, and starts the voice over. "
+  + "If the user changes anything, preview again. Do not also call content.briefs.voice.generate. "
+  + "Ask the user to approve the brief in Office now: an unapproved "
   + "render waits on the laptop and goes up to the plan by itself once the brief is approved.";
+
+export const BRIEF_CREATE_SAVED_NEXT_STEP =
+  "Saved. Generate the voice over now with content.briefs.voice.generate (id, all_rows: true). "
+  + "Ask the user to approve the brief in Office now: an unapproved render waits on the laptop and goes up to the plan by itself once the brief is approved.";
+
+export const BRIEF_CREATE_VOICE_QUEUED_NEXT_STEP =
+  "Saved. Voice over is generating (voice_status queued). Clips show up in content.briefs.voice.list. "
+  + "Do not call content.briefs.voice.generate again for these rows. If a row has no clip, call content.briefs.voice.generate with all_rows true and only_missing true. "
+  + "Ask the user to approve the brief in Office now: an unapproved render waits on the laptop and goes up to the plan by itself once the brief is approved.";
+
+export const BRIEF_CREATE_VOICE_SKIPPED_NEXT_STEP =
+  "Saved. No storyboard row has words to speak (voice_status skipped), so no voice clip was started. "
+  + "Do not call content.briefs.voice.generate. "
+  + "Ask the user to approve the brief in Office now: an unapproved render waits on the laptop and goes up to the plan by itself once the brief is approved.";
+
+export function briefCreateSavedNextStep(voice: "queued" | "skipped" | null): string {
+  if (voice === "queued") return BRIEF_CREATE_VOICE_QUEUED_NEXT_STEP;
+  if (voice === "skipped") return BRIEF_CREATE_VOICE_SKIPPED_NEXT_STEP;
+  return BRIEF_CREATE_SAVED_NEXT_STEP;
+}
 
 export function createBriefResult(
   ctx: McpAuthContext,
