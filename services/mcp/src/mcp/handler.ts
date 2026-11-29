@@ -8,6 +8,8 @@ import type { RenderDraftRow, RenderDraftSaved, RenderJobDetail, RenderJobPrevie
 import type { McpAuthContext } from "../authz/context";
 import type { ContentPlanRow } from "../db/listContentPlans";
 import { buildBriefMarkdown } from "../tools/content/briefMarkdown";
+import { chosenPillar, monthOfPostDate, pillarsBalanceInput, pillarsBalanceResult, type ListPillarBalance } from "../tools/content/pillarsBalance";
+import type { PlanPillarSet } from "../db/contentPillars";
 import type { ContentBriefCreated, ContentBriefDetail, ContentBriefRecord, ContentBriefWrite, ContentCatalogRow } from "../db/contentBriefs";
 import type { LeadMagnetDeliveryResult, LeadMagnetDraft } from "../db/leadMagnet";
 import type {
@@ -540,6 +542,8 @@ export type McpReadDeps = {
   listContentPlans: (ctx: McpAuthContext) => Promise<ContentPlanRow[]>;
   listContentCalendar: (ctx: McpAuthContext, month: string | null) => Promise<ContentPlanRow[]>;
   listContentCatalog: (ctx: McpAuthContext) => Promise<ContentCatalogRow[]>;
+  listContentPillarBalance: ListPillarBalance;
+  setContentPlanPillar: (ctx: McpAuthContext, input: { id: string; contentPillarId: string }) => Promise<PlanPillarSet>;
   listOkrCycles: (ctx: McpAuthContext) => Promise<OkrCycleRow[]>;
   listOkrObjectives: (ctx: McpAuthContext, cycleId: string | null) => Promise<OkrObjectiveListRow[]>;
   listOkrDepartments: (ctx: McpAuthContext) => Promise<OkrDepartmentRow[]>;
@@ -1237,6 +1241,7 @@ const toolInputs: Record<McpToolName, ZodTypeAny> = {
   "content.plans.list": contentPlansInput,
   "content.calendar.list": calendarInput,
   "content.catalog.list": catalogInput,
+  "content.pillars.balance": pillarsBalanceInput,
   "footage.search": searchFootageInput,
   "footage.get": getFootageInput,
   "footage.scenes.view": viewFootageScenesInput,
@@ -1463,6 +1468,11 @@ async function runTool(
       return calendarResult(ctx, optionalString(args.month), deps.listContentCalendar);
     case "content.catalog.list":
       return catalogResult(ctx, deps.listContentCatalog);
+    case "content.pillars.balance": {
+      const parsed = pillarsBalanceInput.safeParse(args ?? {});
+      if (!parsed.success) throw new Error("invalid_input");
+      return pillarsBalanceResult(ctx, parsed.data.month, deps.listContentPillarBalance);
+    }
     case "okr.cycles.list":
       return cyclesResult(ctx, deps.listOkrCycles);
     case "okr.objectives.list":
@@ -1798,6 +1808,15 @@ async function runTool(
         return { error: "shotlist_check_failed", shotlist_check: shotlistCheck, next_step: SHOTLIST_CHECK_NEXT_STEP };
       }
       const shotlist = rawShotlist ? normalizeShotlistDocument(rawShotlist) : undefined;
+      const pillarMonth = monthOfPostDate(input.post_date);
+      const pillar = chosenPillar(await deps.listContentPillarBalance(ctx, pillarMonth), input.content_pillar_id);
+      if (!pillar) {
+        return {
+          error: "content_pillar_invalid",
+          content_pillar_id: input.content_pillar_id,
+          next_step: "Not an active content pillar of this organization. Call content.pillars.balance, pick a content_pillar_id from its pillars, and preview again.",
+        };
+      }
       const claimCheck = await safeClaimCheck(
         ctx,
         [...createBriefTextParts(input), ...shotlistVisualParts(shotlist?.shots)],
@@ -1809,6 +1828,7 @@ async function runTool(
       });
       return {
         title: input.title,
+        pillar: { ...pillar, month: pillarMonth },
         rows: input.sequences.reduce((sum, sequence) => sum + sequence.shots.length, 0),
         shotlist: shotlist ? { judul: typeof shotlist.judul === "string" ? shotlist.judul : null, shots: shotlist.shots.length } : null,
         ...(shotlistCheck?.warnings.length ? { shotlist_check: shotlistCheck } : {}),
@@ -1845,10 +1865,16 @@ async function runTool(
       const legacy = createBriefInput.safeParse(args);
       if (!legacy.success) throw new Error("invalid_input");
       const data = legacy.data;
-      return createBriefResult(ctx, briefWriteFrom(data), deps.createContentBrief).then(async (saved) => ({
-        ...saved,
-        claim_check: await safeClaimCheck(ctx, createBriefTextParts(data), deps),
-      }));
+      return createBriefResult(ctx, briefWriteFrom(data), deps.createContentBrief).then(async (saved) => {
+        const pillar = data.content_pillar_id
+          ? await deps.setContentPlanPillar(ctx, { id: saved.id, contentPillarId: data.content_pillar_id })
+          : null;
+        return {
+          ...saved,
+          ...(pillar ? { pillar_name: pillar.pillar_name } : {}),
+          claim_check: await safeClaimCheck(ctx, createBriefTextParts(data), deps),
+        };
+      });
     }
     case "content.briefs.get":
       return getBriefResult(ctx, requiredString(args.id), deps.getContentBrief);
@@ -2121,17 +2147,17 @@ async function runTool(
     }
     case "catalog.shotlist.upsert":
       return applyCatalogShotlistUpsertResult(ctx, args, deps.verifyFootageConfirmation, deps.applyCatalogShotJobUpsert);
-    case "content.plans.update":
-      if (!updatePlanInput.safeParse(args).success) throw new Error("invalid_input");
-      return updatePlanResult(
-        ctx,
-        {
-          id: requiredString(args.id),
-          title: optionalString(args.title),
-          postDate: optionalString(args.post_date),
-        },
-        deps.updateContentPlan,
-      );
+    case "content.plans.update": {
+      const parsed = updatePlanInput.safeParse(args);
+      if (!parsed.success) throw new Error("invalid_input");
+      const { id, title, post_date: postDate, content_pillar_id: contentPillarId } = parsed.data;
+      const updated = title != null || postDate != null
+        ? await updatePlanResult(ctx, { id, title: title ?? null, postDate: postDate ?? null }, deps.updateContentPlan)
+        : null;
+      const pillar = contentPillarId ? await deps.setContentPlanPillar(ctx, { id, contentPillarId }) : null;
+      if (!pillar) return updated;
+      return { ...(updated ?? { id: pillar.id, title: pillar.title }), content_pillar_id: pillar.content_pillar_id, pillar_name: pillar.pillar_name };
+    }
     case "okr.objectives.create":
       return createObjectiveResult(
         ctx,

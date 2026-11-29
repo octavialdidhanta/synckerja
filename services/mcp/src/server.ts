@@ -13,6 +13,7 @@ import { loadContext } from "./authz/loadContext";
 import { createAdmin } from "./db/admin";
 import { isActiveMember, loadConsentIdentity, verifySupabaseUser } from "./db/identity";
 import { listContentPlans } from "./db/listContentPlans";
+import { listContentPillarBalance, setContentPlanPillar } from "./db/contentPillars";
 import { createContentBrief, createContentBriefConfirmed, confirmContentBrief, getContentBrief, listContentCatalog, readContentBriefForUpdate } from "./db/contentBriefs";
 import { downloadVoiceClip, generateBriefVoiceClip, getBriefVoiceClip, listBriefVoiceClips } from "./db/briefVoice";
 import { voiceDownloadKey } from "./tools/content/voiceDownload";
@@ -199,6 +200,8 @@ const app = createApp({
   listContentPlans: (ctx) => listContentPlans(admin, ctx),
   listContentCalendar: (ctx, month) => listContentCalendar(admin, ctx, month),
   listContentCatalog: (ctx) => listContentCatalog(admin, ctx),
+  listContentPillarBalance: (ctx, month) => listContentPillarBalance(admin, ctx, month),
+  setContentPlanPillar: (ctx, input) => setContentPlanPillar(admin, ctx, input),
   listOkrCycles: (ctx) => listOkrCycles(admin, ctx),
   listOkrObjectives: (ctx, cycleId) => listOkrObjectives(admin, ctx, cycleId),
   listOkrDepartments: (ctx) => listOkrDepartments(admin, ctx),

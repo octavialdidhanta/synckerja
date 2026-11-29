@@ -148,6 +148,7 @@ describe("buildAuthContext", () => {
       "content.plans.list",
       "content.calendar.list",
       "content.catalog.list",
+      "content.pillars.balance",
       "footage.search",
       "footage.get",
       "footage.scenes.view",
