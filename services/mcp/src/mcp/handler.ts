@@ -200,6 +200,7 @@ import {
   briefCreateFromConfirmation,
   briefCreateSavedNextStep,
   briefWriteFrom,
+  fillBriefFromStoryboard,
   createBriefInput,
   createBriefPreviewInput,
   createBriefResult,
@@ -1802,12 +1803,15 @@ async function runTool(
     case "content.briefs.create.preview": {
       const parsed = createBriefPreviewInput.safeParse(args);
       if (!parsed.success) throw new Error("invalid_input");
-      const { shotlist: rawShotlist, ...input } = parsed.data;
+      const { shotlist: rawShotlist, ...parsedInput } = parsed.data;
+      const lines = fillBriefFromStoryboard(parsedInput, rawShotlist ?? null);
+      const input = lines.input;
+      const shotlistForCheck = lines.shotlist;
       // Same checks the save runs (table shape, row count), so a bad brief fails before the yes.
       buildBriefMarkdown(briefWriteFrom(input).sequences);
       if ((input.caption?.trim().length ?? 0) > 2200) throw new Error("invalid_input");
-      const preparedShotlist = rawShotlist
-        ? await loadAndFillShotFotos(rawShotlist, catalogShotFotoLookup(ctx, deps))
+      const preparedShotlist = shotlistForCheck
+        ? await loadAndFillShotFotos(shotlistForCheck, catalogShotFotoLookup(ctx, deps))
         : null;
       const shotlistCheck = preparedShotlist ? checkShotlistShots(preparedShotlist.document) : null;
       if (shotlistCheck?.errors.length) {
@@ -1836,8 +1840,15 @@ async function runTool(
         title: input.title,
         pillar: { ...pillar, month: pillarMonth },
         rows: input.sequences.reduce((sum, sequence) => sum + sequence.shots.length, 0),
-        shotlist: shotlist ? { judul: typeof shotlist.judul === "string" ? shotlist.judul : null, shots: shotlist.shots.length } : null,
+        shotlist: shotlist
+          ? {
+            judul: typeof shotlist.judul === "string" ? shotlist.judul : null,
+            shots: Array.isArray(shotlist.shots) ? shotlist.shots.length : 0,
+          }
+          : null,
         ...(preparedShotlist?.filled.length ? { fotos_filled: preparedShotlist.filled } : {}),
+        ...(lines.voiceOverFilled ? { voice_over_filled: input.voice_over } : {}),
+        ...(lines.shotLinesFilled.length ? { shot_lines_filled: lines.shotLinesFilled } : {}),
         ...(shotlistCheck?.warnings.length ? { shotlist_check: shotlistCheck } : {}),
         claim_check: claimCheck,
         ...signed,

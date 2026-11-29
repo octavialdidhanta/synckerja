@@ -85,6 +85,83 @@ export function briefCreateConfirmRequest(
 
 export type CreateBriefInput = z.infer<typeof createBriefInput>;
 
+/** A voice over the server built from the storyboard can be longer than the 2000 characters a client may send. */
+const storedBriefInput = createBriefInput.extend({
+  voice_over: z.string().max(20_000).optional(),
+});
+
+export type StoryboardLine = { vo: string; timing: string };
+
+export function storyboardLines(
+  sequences: Array<{ shots: Array<{ vo?: string; timing?: string }> }>,
+): StoryboardLine[] {
+  return sequences.flatMap((sequence) => sequence.shots.map((shot) => ({
+    vo: shot.vo?.trim() ?? "",
+    timing: shot.timing?.trim() ?? "",
+  })));
+}
+
+export function joinedVoiceOver(lines: StoryboardLine[]): string {
+  return lines.map((line) => line.vo).filter((vo) => vo.length > 0).join("\n");
+}
+
+export type ShotLineFilled = { id: string; vo?: string; timing?: string };
+
+function missingText(value: unknown): boolean {
+  return typeof value !== "string" || !value.trim();
+}
+
+function storyboardIndex(shot: Record<string, unknown>, fallback: number, count: number): number | null {
+  if (typeof shot.row === "number" && Number.isInteger(shot.row)) {
+    return shot.row >= 0 && shot.row < count ? shot.row : null;
+  }
+  return fallback >= 0 && fallback < count ? fallback : null;
+}
+
+/**
+ * Copy the storyboard into an empty voice over and into shot lines that omit vo or timing.
+ * Text the caller already sent stays. A shot with no matching row is left blank.
+ */
+export function fillBriefFromStoryboard<T extends {
+  voice_over?: string;
+  sequences: Array<{ shots: Array<{ vo?: string; timing?: string }> }>;
+}>(input: T, shotlist: Record<string, unknown> | null): {
+  input: T & { voice_over?: string };
+  shotlist: Record<string, unknown> | null;
+  voiceOverFilled: boolean;
+  shotLinesFilled: ShotLineFilled[];
+} {
+  const lines = storyboardLines(input.sequences);
+  const joined = joinedVoiceOver(lines);
+  const voiceOverFilled = missingText(input.voice_over) && joined.length > 0;
+  const nextInput = voiceOverFilled ? { ...input, voice_over: joined } : input;
+  if (!shotlist || !Array.isArray(shotlist.shots)) {
+    return { input: nextInput, shotlist, voiceOverFilled, shotLinesFilled: [] };
+  }
+  const shotLinesFilled: ShotLineFilled[] = [];
+  const shots = (shotlist.shots as Record<string, unknown>[]).map((shot, index) => {
+    const source = storyboardIndex(shot, index, lines.length);
+    if (source == null) return shot;
+    const line = lines[source]!;
+    const next: Record<string, unknown> = { ...shot };
+    const filled: ShotLineFilled = {
+      id: typeof shot.id === "string" && shot.id.trim() ? shot.id.trim() : `#${index + 1}`,
+    };
+    if (missingText(shot.vo) && line.vo) {
+      next.vo = line.vo;
+      filled.vo = line.vo;
+    }
+    if (missingText(shot.timing) && line.timing) {
+      next.timing = line.timing;
+      filled.timing = line.timing;
+    }
+    if (filled.vo === undefined && filled.timing === undefined) return shot;
+    shotLinesFilled.push(filled);
+    return next;
+  });
+  return { input: nextInput, shotlist: { ...shotlist, shots }, voiceOverFilled, shotLinesFilled };
+}
+
 export function briefWriteFrom(data: CreateBriefInput): ContentBriefWrite {
   const blank = (value: string | undefined) => value ?? "";
   return {
@@ -118,7 +195,7 @@ export function briefWriteFrom(data: CreateBriefInput): ContentBriefWrite {
 export type BriefCreatePayload = { input: CreateBriefInput; shotlist: Record<string, unknown> | null };
 
 export function briefCreateFromConfirmation(payload: Record<string, unknown>): BriefCreatePayload {
-  const input = createBriefInput.safeParse(payload.input);
+  const input = storedBriefInput.safeParse(payload.input);
   if (!input.success) throw new Error("confirmation_invalid");
   if (payload.shotlist == null) return { input: input.data, shotlist: null };
   const shotlist = briefShotlistDocument.safeParse(payload.shotlist);

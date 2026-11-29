@@ -104,6 +104,7 @@ export {
   briefCreateFromConfirmation,
   briefCreateSavedNextStep,
   briefWriteFrom,
+  fillBriefFromStoryboard,
   createBriefInput,
   createBriefPreviewInput,
   createBriefResult,
