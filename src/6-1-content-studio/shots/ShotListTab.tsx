@@ -35,6 +35,8 @@ import {
 } from "./shotDocument";
 import { useShotData } from "./useShotData";
 import { useShotSave, type ShotSaveStatus } from "./useShotSave";
+import { useTalentData } from "../talent/useTalentData";
+import type { TalentItem } from "../talent/talentData";
 
 /** Supabase signed URL that answers as an attachment (Content-Disposition), so the browser downloads instead of opening a tab. */
 function attachmentUrl(url: string, name: string): string | null {
@@ -70,6 +72,7 @@ const SAVE_DELAY_MS = 500;
 
 export function ShotListTab({ headLeft }: Props) {
   const lib = useLibraryData();
+  const talent = useTalentData();
   const shots = useShotData();
   const refs = useReferenceData();
   const style = useStyleData();
@@ -265,7 +268,8 @@ export function ShotListTab({ headLeft }: Props) {
               fields={shots.data.fields}
               menus={menus}
               locs={locs}
-              photoUrls={lib.data.photos}
+              photoUrls={{ ...lib.data.photos, ...talent.data?.photos }}
+              talents={talent.data?.talents ?? []}
               menuFieldDefs={lib.data.menuFieldDefs}
               picked={picked}
               draft={draft}
@@ -435,6 +439,7 @@ function Rakit({
   menus,
   locs,
   photoUrls,
+  talents,
   menuFieldDefs,
   picked,
   draft,
@@ -450,6 +455,7 @@ function Rakit({
   menus: MenuItem[];
   locs: LocationItem[];
   photoUrls: Record<string, string>;
+  talents: TalentItem[];
   menuFieldDefs?: OrgMenuFieldDef[] | null;
   picked: { job: ShotJob; shot: Shot } | null;
   draft: Draft;
@@ -466,7 +472,7 @@ function Rakit({
   const shotMenus = draft.menuIds.map((id) => menus.find((m) => m.id === id)).filter((m): m is MenuItem => Boolean(m));
   const loc = locs.find((l) => l.id === draft.locId) ?? null;
   const areas = locationAreas(loc);
-  const all = allPhotos(shotMenus, loc);
+  const all = allPhotos(shotMenus, loc, talents);
   const sel = draft.sel ?? defaultSelection(shotMenus, loc, draft.curArea);
   const refs = all.filter((p) => sel.has(p.file));
   const missing = picked ? missingMenus(picked.shot, menus) : [];
@@ -667,7 +673,7 @@ function Rakit({
         {!all.length ? (
           <>
             <div className="gt">Foto referensi untuk Flow</div>
-            <div className="hint2">Belum ada foto. Tambahin di tab Produk atau Lokasi.</div>
+            <div className="hint2">Belum ada foto. Tambahin di tab Produk, Lokasi, atau Talent.</div>
           </>
         ) : (
           <>

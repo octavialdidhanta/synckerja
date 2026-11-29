@@ -46,6 +46,9 @@ vi.mock("./useShotSave", () => ({
 vi.mock("../library/useLibraryData", () => ({
   useLibraryData: () => ({ data: { menus, locations, photos: {} }, isPending: false, error: null }),
 }));
+vi.mock("../talent/useTalentData", () => ({
+  useTalentData: () => ({ data: { talents: [], photos: {} }, isPending: false, error: null }),
+}));
 vi.mock("./useShotData", () => ({
   useShotData: () => ({ data: { fields: { judul: "MASTER", format: "9:16" }, jobs: [activeJob, job], footage: { "hari-5": { P01: 2 } } }, isPending: false, error: null }),
 }));

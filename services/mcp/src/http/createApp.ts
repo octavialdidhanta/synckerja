@@ -144,6 +144,7 @@ import type {
   CatalogAddress,
   CatalogLocation,
   CatalogLocationList,
+  CatalogTalentList,
   CatalogPhotoSet,
   CatalogProduct,
   CatalogProductList,
@@ -507,6 +508,8 @@ export type AppDeps = {
   getCatalogProduct: (ctx: McpAuthContext, address: CatalogAddress) => Promise<CatalogProduct>;
   getCatalogProductPhotos: (ctx: McpAuthContext, address: CatalogAddress) => Promise<CatalogPhotoSet>;
   getCatalogLocationPhotos: (ctx: McpAuthContext, address: CatalogAddress) => Promise<CatalogPhotoSet>;
+  listCatalogTalents: (ctx: McpAuthContext) => Promise<CatalogTalentList>;
+  getCatalogTalentPhotos: (ctx: McpAuthContext, address: CatalogAddress) => Promise<CatalogPhotoSet>;
   getCatalogPhoto: (ctx: McpAuthContext, bucket: string, path: string) => Promise<Uint8Array>;
   loadProductFieldContext: (
     ctx: McpAuthContext,

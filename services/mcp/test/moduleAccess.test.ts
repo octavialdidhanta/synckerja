@@ -159,6 +159,8 @@ describe("buildAuthContext", () => {
       "catalog.locations.list",
       "catalog.location.get",
       "catalog.location.photos.view",
+      "catalog.talent.list",
+      "catalog.talent.photos.view",
       "catalog.style.get",
       "playbook.get",
       "catalog.prompts.get",

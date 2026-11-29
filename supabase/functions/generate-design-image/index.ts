@@ -294,14 +294,16 @@ Deno.serve(async (req: Request) => {
         ? String(body.companyLogoMimeType).trim()
         : "image/png";
 
+    const catalogShotRefs = body.catalogShotRefs === true;
     const compositionReferencesRaw = body.compositionReferences;
-    const compositionReferences: { imageBase64: string; mimeType: string }[] = [];
+    const compositionReferences: { imageBase64: string; mimeType: string; caption: string }[] = [];
     if (Array.isArray(compositionReferencesRaw) && compositionReferencesRaw.length > 0) {
       for (const item of compositionReferencesRaw) {
         const b64 = item?.imageBase64 != null ? String(item.imageBase64).trim() : "";
         if (b64 === "") continue;
         const mt = item?.mimeType != null && String(item.mimeType).trim() !== "" ? String(item.mimeType).trim() : "image/jpeg";
-        compositionReferences.push({ imageBase64: b64, mimeType: mt });
+        const caption = item?.caption != null ? String(item.caption).trim() : "";
+        compositionReferences.push({ imageBase64: b64, mimeType: mt, caption });
       }
     }
 
@@ -553,11 +555,13 @@ Deno.serve(async (req: Request) => {
     }
     for (let i = 0; i < compositionReferences.length; i++) {
       const n = i + 1;
-      parts.push({
-        text:
-          `Reference image ${n} (Gambar ke-${n}). Use this image when the user refers to 'gambar ke ${n}' or 'image ${n}':\n\n`,
-      });
       const comp = compositionReferences[i];
+      const role = catalogShotRefs && comp.caption
+        ? comp.caption
+        : `Reference image ${n} (Gambar ke-${n}). Use this image when the user refers to 'gambar ke ${n}' or 'image ${n}':`;
+      parts.push({
+        text: `${role}\n\n`,
+      });
       parts.push({
         inlineData: {
           mimeType: comp.mimeType,
@@ -565,7 +569,7 @@ Deno.serve(async (req: Request) => {
         },
       });
     }
-    if (compositionReferences.length > 0) {
+    if (compositionReferences.length > 0 && !catalogShotRefs) {
       const hasCharacterSelection = characterReferences.length > 0 || characterStructuredReferences.length > 0;
       const replaceCharRule =
         hasCharacterSelection

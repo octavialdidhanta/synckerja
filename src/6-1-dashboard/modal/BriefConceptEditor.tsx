@@ -7,6 +7,7 @@ import { Input } from "@/shared/components/ui/input";
 import { useAppTranslation } from "@/shared/i18n/useAppTranslation";
 import { briefPalette } from "@/shared/utils/briefUtils";
 import { useCurrentOrg } from "@/shared/auth/hooks/useCurrentOrg";
+import { useTalentData } from "@/6-1-content-studio/talent/useTalentData";
 import {
   generateBriefLocationVisual,
   generateBriefPropertyVisual,
@@ -112,6 +113,7 @@ export function BriefConceptEditor({
   const { t } = useAppTranslation();
   const queryClient = useQueryClient();
   const { organizationId } = useCurrentOrg();
+  const talents = useTalentData();
   const [saving, setSaving] = useState<{ handle: string; kind: CharacterStudioTab } | null>(null);
   const [locationBusy, setLocationBusy] = useState<{ handle: string; mode: "upload" | "generate" } | null>(null);
   const [propertyBusy, setPropertyBusy] = useState<{ handle: string; mode: "upload" | "generate" } | null>(null);
@@ -478,15 +480,43 @@ export function BriefConceptEditor({
                 onDescription={(description) => updateDescription("characters", item.handle, description)}
                 onRemove={() => onChange({ ...document, characters: document.characters.filter((row) => row.handle !== item.handle) })}
               />
-              <CharacterVisualSlots
-                character={item}
-                savingKind={saving?.handle === item.handle ? saving.kind : null}
-                disabled={Boolean(saving)}
-                onUploadFile={(kind, file) => void upload(item.handle, kind, file)}
-                onUseProjectImage={() => undefined}
-                onDelete={(kind) => void removeVisual(item.handle, kind)}
-                showProjectPicker={false}
-              />
+              <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                Talent
+                <select
+                  className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+                  value={item.talentExternalId ?? ""}
+                  aria-label={`Talent ${item.handle}`}
+                  onChange={(event) => {
+                    const talentExternalId = event.target.value;
+                    updateCharacter(item.handle, talentExternalId
+                      ? { talentExternalId, portraitPath: undefined, bodyPath: undefined }
+                      : { talentExternalId: undefined });
+                  }}
+                >
+                  <option value="">Pilih orang</option>
+                  {item.talentExternalId && !(talents.data?.talents ?? []).some((person) => person.externalId === item.talentExternalId) ? (
+                    <option value={item.talentExternalId}>{item.talentExternalId}</option>
+                  ) : null}
+                  {(talents.data?.talents ?? []).map((person) => (
+                    <option key={person.externalId} value={person.externalId}>
+                      {person.nama}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {item.talentExternalId ? (
+                <p className="mt-1 text-xs text-muted-foreground">Wajah dari tab Talent. Deskripsi ini bukan rupa.</p>
+              ) : (
+                <CharacterVisualSlots
+                  character={item}
+                  savingKind={saving?.handle === item.handle ? saving.kind : null}
+                  disabled={Boolean(saving)}
+                  onUploadFile={(kind, file) => void upload(item.handle, kind, file)}
+                  onUseProjectImage={() => undefined}
+                  onDelete={(kind) => void removeVisual(item.handle, kind)}
+                  showProjectPicker={false}
+                />
+              )}
             </li>
           ))}
         </ul>

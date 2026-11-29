@@ -78,9 +78,14 @@ export function formatStorageBytes(bytes: number): string {
   return `${value} B`;
 }
 
+/** Percent of the one organization quota. Modules have no quota of their own. */
+export function storageQuotaPercent(bytes: number, quotaBytes: number): number {
+  if (!quotaBytes || bytes <= 0) return 0;
+  return Math.min(100, Math.round((bytes / quotaBytes) * 1000) / 10);
+}
+
 export function storageUsedPercent(usage: Pick<StorageUsage, "used_bytes" | "quota_bytes">): number {
-  if (!usage.quota_bytes) return 0;
-  return Math.min(100, Math.round((usage.used_bytes / usage.quota_bytes) * 1000) / 10);
+  return storageQuotaPercent(usage.used_bytes, usage.quota_bytes);
 }
 
 export const STORAGE_USAGE_QUERY_KEY = "storage-usage";

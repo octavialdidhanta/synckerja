@@ -26,6 +26,8 @@ import {
   type UgcType,
 } from "@/6-1-dashboard/lib/seedanceVideo";
 import { BriefVideoConfirmDialog, type BriefVideoDraft } from "@/6-1-dashboard/modal/BriefVideoConfirmDialog";
+import { buildShotVideoPrompt } from "@/6-1-dashboard/lib/shotStillPhoto";
+import { loadShotVideoLines } from "@/6-1-dashboard/lib/shotStillPhotoLoad";
 
 export type BriefShotVideo = {
   id: string;
@@ -163,6 +165,7 @@ export function BriefVideoProvider({
     const firstImage = imagesByRow[rowIndexes[0] ?? rowIndex]?.[0];
     const missingShots = rowIndexes.filter((index) => (imagesByRow[index]?.length ?? 0) === 0).map((index) => index + 1);
     return {
+      planId,
       scope,
       rowIndexes,
       prompt,
@@ -282,17 +285,26 @@ export function BriefVideoProvider({
           promptOverride: endImage?.prompt_override,
         })
         : null;
-      const prompt = buildVideoPrompt({
-        scope: draft.scope,
-        rows,
-        headers,
-        rowIndexes: draft.rowIndexes,
-        ugcType: input.ugcType,
-        veoByRow,
-        sceneByRow,
-        endVeo: endScene?.veoPrompt,
-        endScene,
-      });
+      const shotLines = draft.scope === "shot" && film?.organizationId
+        ? await loadShotVideoLines(film.organizationId, planId, draft.rowIndexes[0] ?? 0)
+        : null;
+      const prompt = shotLines
+        ? buildShotVideoPrompt({
+          motion: shotLines.motion,
+          voice: draft.narration,
+          hasEndImage: Boolean(input.endImageId),
+        })
+        : buildVideoPrompt({
+          scope: draft.scope,
+          rows,
+          headers,
+          rowIndexes: draft.rowIndexes,
+          ugcType: input.ugcType,
+          veoByRow,
+          sceneByRow,
+          endVeo: endScene?.veoPrompt,
+          endScene,
+        });
       const { data, error } = await supabase.functions.invoke("generate-brief-video", {
         body: {
           action: "create",
@@ -306,6 +318,7 @@ export function BriefVideoProvider({
           ratio: draft.ratio,
           generateAudio: !draft.silent,
           prompt,
+          photoAnchor: Boolean(shotLines),
           imageIds: input.imageIds,
           endImageId: draft.scope === "shot" ? input.endImageId : null,
         },

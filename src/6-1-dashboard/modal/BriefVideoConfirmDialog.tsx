@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight, Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
@@ -41,6 +41,7 @@ import {
   type VideoProvider,
   type VideoRatio,
 } from "@/6-1-dashboard/lib/seedanceVideo";
+import { loadShotVideoLines } from "@/6-1-dashboard/lib/shotStillPhotoLoad";
 
 export type VideoImageChoice = {
   id: string;
@@ -54,6 +55,7 @@ export type VideoImageChoice = {
 };
 
 export type BriefVideoDraft = {
+  planId?: string;
   scope: "shot" | "master";
   rowIndexes: number[];
   prompt: string;
@@ -172,6 +174,7 @@ export function BriefVideoConfirmDialog({ draft, pending, onClose, onSelectImage
   const [sceneOn, setSceneOn] = useState(false);
   const [endImageId, setEndImageId] = useState<string | null>(null);
   const [draftKey, setDraftKey] = useState("");
+  const [shotFilm, setShotFilm] = useState<{ motion: string; framing: string; look: string } | null>(null);
   const storedProvider: VideoProvider = savedProvider === "gemini" ? "gemini" : "byteplus";
   const nextKey = draft
     ? `${storedProvider}:${draft.scope}:${draft.rowIndexes.join(",")}:${draft.look}:${Object.entries(draft.initialImageIds).map(([row, id]) => `${row}:${id}`).join(",")}`
@@ -195,7 +198,20 @@ export function BriefVideoConfirmDialog({ draft, pending, onClose, onSelectImage
       if (image) initial[rowIndex] = image.id;
     });
     setSelectedImages(initial);
+    setShotFilm(null);
   }
+  useEffect(() => {
+    if (!draft || draft.scope !== "shot" || !organizationId) return;
+    const rowIndex = draft.rowIndexes[0] ?? 0;
+    let cancel = false;
+    if (!draft.planId) return;
+    void loadShotVideoLines(organizationId, draft.planId, rowIndex).then((lines) => {
+      if (!cancel) setShotFilm(lines);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [draft, organizationId]);
 
   const choices = durationChoices(model, resolution);
   const durationOk = choices.includes(duration);
@@ -216,7 +232,7 @@ export function BriefVideoConfirmDialog({ draft, pending, onClose, onSelectImage
   const sceneActive = draft?.scope === "shot" && sceneOn;
   const awalBrief = sceneByRow[shotRow] ?? briefWithSelectedImage(draft?.shotBrief ?? emptyBrief, shotImages, awalId);
   const akhirBrief = endImageId ? briefWithSelectedImage(draft?.shotBrief ?? emptyBrief, shotImages, endImageId) : null;
-  const liveMissing = draft
+  const liveMissing = draft && !shotFilm
     ? missingConceptImages(buildVideoPrompt({
       scope: draft.scope,
       rows: draft.sourceRows,
@@ -227,7 +243,7 @@ export function BriefVideoConfirmDialog({ draft, pending, onClose, onSelectImage
       sceneByRow,
     }), draft.concept)
     : [];
-  const sceneHandles = sceneActive
+  const sceneHandles = sceneActive && !shotFilm
     ? mentionedConceptHandles(buildVideoPrompt({
       scope: "shot",
       rows: draft?.sourceRows ?? [],
@@ -249,7 +265,11 @@ export function BriefVideoConfirmDialog({ draft, pending, onClose, onSelectImage
       ?? null;
   const ratioWarning = draft ? imageRatioDiffers(warningImage?.width, warningImage?.height, draft.ratio) : false;
   const blocked = (!sceneActive && liveMissing.length > 0) || (draft?.missingShots.length ?? 0) > 0;
-  const ugcOk = !draft?.needsUgcType || ugcType !== "";
+  const ugcOk = !draft?.needsUgcType || Boolean(shotFilm) || ugcType !== "";
+  const shownBrief = (brief: ShotBrief): ShotBrief =>
+    shotFilm
+      ? { shot: shotFilm.motion, angle: shotFilm.framing, visualFunction: "", veoPrompt: "" }
+      : brief;
   const lookIsUgcLook = Boolean(draft && lookIsUgc(draft.look));
   const lookLabel = lookIsUgcLook ? ugcLookDetail() : draft?.look ?? "";
   const shownMaster = draft
@@ -475,15 +495,15 @@ export function BriefVideoConfirmDialog({ draft, pending, onClose, onSelectImage
                     <p className="text-[11px] font-semibold text-foreground">{t("videoAi.confirm.sceneStart", "Awal")}</p>
                     {(
                       [
-                        ["videoAi.confirm.shotField", "Shot", awalBrief.shot],
-                        ["videoAi.confirm.angle", "Angle", awalBrief.angle],
-                        ["videoAi.confirm.visualFunction", "Visual function", awalBrief.visualFunction],
-                        ["videoAi.confirm.veo", "Veo 3 prompt", awalBrief.veoPrompt],
+                        ["videoAi.confirm.shotField", "Shot", shownBrief(awalBrief).shot],
+                        ["videoAi.confirm.angle", "Angle", shownBrief(awalBrief).angle],
+                        ["videoAi.confirm.visualFunction", "Visual function", shownBrief(awalBrief).visualFunction],
+                        ["videoAi.confirm.veo", "Veo 3 prompt", shownBrief(awalBrief).veoPrompt],
                       ] as const
                     ).map(([key, fallback, value]) => (
                       <BriefPromptField key={`start-${key}`} label={t(key, fallback)} value={value} />
                     ))}
-                    {akhirBrief ? (
+                    {akhirBrief && !shotFilm ? (
                       <>
                         <p className="text-[11px] font-semibold text-foreground">{t("videoAi.confirm.sceneEnd", "Akhir")}</p>
                         {(
@@ -501,10 +521,10 @@ export function BriefVideoConfirmDialog({ draft, pending, onClose, onSelectImage
                 ) : (
                   (
                     [
-                      ["videoAi.confirm.shotField", "Shot", shotBriefForSelection(draft, selectedImages).shot],
-                      ["videoAi.confirm.angle", "Angle", shotBriefForSelection(draft, selectedImages).angle],
-                      ["videoAi.confirm.visualFunction", "Visual function", shotBriefForSelection(draft, selectedImages).visualFunction],
-                      ["videoAi.confirm.veo", "Veo 3 prompt", shotBriefForSelection(draft, selectedImages).veoPrompt],
+                      ["videoAi.confirm.shotField", "Shot", shownBrief(shotBriefForSelection(draft, selectedImages)).shot],
+                      ["videoAi.confirm.angle", "Angle", shownBrief(shotBriefForSelection(draft, selectedImages)).angle],
+                      ["videoAi.confirm.visualFunction", "Visual function", shownBrief(shotBriefForSelection(draft, selectedImages)).visualFunction],
+                      ["videoAi.confirm.veo", "Veo 3 prompt", shownBrief(shotBriefForSelection(draft, selectedImages)).veoPrompt],
                     ] as const
                   ).map(([key, fallback, value]) => (
                     <BriefPromptField key={key} label={t(key, fallback)} value={value} />
@@ -545,7 +565,9 @@ export function BriefVideoConfirmDialog({ draft, pending, onClose, onSelectImage
             <div className="space-y-1">
               <Label>{t("videoAi.confirm.look", "Look")}</Label>
               <div className="rounded-none border border-border bg-muted/40 px-3 py-2 text-sm">
-                {lookLabel ? (
+                {shotFilm ? (
+                  <p className="whitespace-pre-wrap">{shotFilm.look || "—"}</p>
+                ) : lookLabel ? (
                   lookIsUgcLook ? (
                     <div className="space-y-1">
                       <p className="font-medium">UGC</p>
@@ -563,7 +585,7 @@ export function BriefVideoConfirmDialog({ draft, pending, onClose, onSelectImage
                 )}
               </div>
             </div>
-            {draft.needsUgcType ? (
+            {draft.needsUgcType && !shotFilm ? (
               <div className="space-y-1">
                 <Label>{t("videoAi.confirm.ugc", "UGC Type")}</Label>
                 <Select value={ugcType || undefined} onValueChange={(value) => setUgcType(value as UgcType)}>
@@ -637,7 +659,7 @@ export function BriefVideoConfirmDialog({ draft, pending, onClose, onSelectImage
                 {t("videoAi.confirm.missingMentions", "Gambar Concept belum ada untuk {{handles}}.", { handles: liveMissing.join(", ") })}
               </p>
             ) : null}
-            {draft.needsUgcType && ugcType === "" ? (
+            {draft.needsUgcType && !shotFilm && ugcType === "" ? (
               <p className="text-xs text-destructive">
                 {t("videoAi.confirm.ugcRequired", "Pilih tipe UGC dulu.")}
               </p>

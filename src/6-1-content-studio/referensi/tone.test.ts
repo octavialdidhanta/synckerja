@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { paletteFromPixels } from "./toneSample";
-import { formatToneBody, parseToneBody, parseToneDocument, ugcColorText, withMeasuredSwatches } from "./tone";
+import { formatToneBody, gradeOnly, parseToneBody, parseToneDocument, ugcColorText, withMeasuredSwatches } from "./tone";
 
 const doc = {
   at: 3.2,
@@ -53,6 +53,15 @@ describe("tone", () => {
 
   it("drops movie-grade words from the UGC color sentence", () => {
     expect(ugcColorText("warm light, filmic highlight, shallow depth of field")).toBe("warm light, highlight");
+  });
+
+  it("keeps cinematic grade words and drops room and food clauses", () => {
+    expect(
+      gradeOnly("dark low-key, warm practical lamps, saturated orange food, near-black background, amber highlights"),
+    ).toBe("amber highlights");
+    expect(gradeOnly("warm tungsten, amber highlights, muted teal shadows")).toBe(
+      "warm tungsten, amber highlights, muted teal shadows",
+    );
   });
 });
 

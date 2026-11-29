@@ -264,6 +264,7 @@ async function createVideo(
   const ratio = String(body.ratio ?? "").trim();
   const duration = Number(body.duration);
   const generateAudio = body.generateAudio === true;
+  const photoAnchor = body.photoAnchor === true;
   const prompt = String(body.prompt ?? "").trim();
   const scope = body.scope === "master" ? "master" : body.scope === "shot" ? "shot" : "";
   const rowIndexes = Array.isArray(body.rowIndexes)
@@ -434,6 +435,7 @@ async function createVideo(
       duration,
       generateAudio,
       prompt,
+      photoAnchor,
       scope,
       rowIndexes,
       images: signed,
@@ -455,6 +457,7 @@ async function createVideo(
       duration,
       generateAudio,
       prompt,
+      photoAnchor,
       scope,
       rowIndexes,
       images: signed,
@@ -465,8 +468,9 @@ async function createVideo(
     });
   }
 
-  const ugcLook = promptHasUgcLook(prompt);
+  const ugcLook = !photoAnchor && promptHasUgcLook(prompt);
   // UGC Look must not lock the still as first_frame — that copies cinematic grade from the photo.
+  // photoAnchor keeps the approved photograph as the frame and does not restyle it.
   const useReference = !endImageId && (signed.length > 1 || ugcLook);
   const matchLines = ugcLook
     ? endImageId
@@ -757,6 +761,7 @@ async function finishGeminiVideo(
     duration: number;
     generateAudio: boolean;
     prompt: string;
+    photoAnchor?: boolean;
     scope: string;
     rowIndexes: number[];
     images: GeminiImage[];
@@ -773,7 +778,7 @@ async function finishGeminiVideo(
     parts.push(part);
   }
   const endPair = input.images.length === 2 && input.images[0]?.role === "first_frame" && input.images[1]?.role === "last_frame";
-  const ugcLook = promptHasUgcLook(input.prompt);
+  const ugcLook = !input.photoAnchor && promptHasUgcLook(input.prompt);
   const task = endPair
     ? ""
     : input.images.length > 1 || ugcLook
@@ -785,7 +790,7 @@ async function finishGeminiVideo(
     store: true,
     input: [
       ...parts,
-      { type: "text", text: geminiPrompt(input.prompt, input.images.length, endPair, input.generateAudio) },
+      { type: "text", text: geminiPrompt(input.prompt, input.images.length, endPair, input.generateAudio, input.photoAnchor === true) },
     ],
     response_format: {
       type: "video",
@@ -927,6 +932,7 @@ async function finishVeoVideo(
     duration: number;
     generateAudio: boolean;
     prompt: string;
+    photoAnchor?: boolean;
     scope: string;
     rowIndexes: number[];
     images: GeminiImage[];
@@ -937,7 +943,7 @@ async function finishVeoVideo(
   },
 ) {
   const endPair = input.images.length === 2 && input.images[0]?.role === "first_frame" && input.images[1]?.role === "last_frame";
-  const ugcLook = promptHasUgcLook(input.prompt);
+  const ugcLook = !input.photoAnchor && promptHasUgcLook(input.prompt);
   const wantReferences = !endPair && (input.images.length > 1 || (ugcLook && input.images.length === 1 && veoSupportsReferences(input.model)));
   if (wantReferences && !veoSupportsReferences(input.model)) {
     return input.json({ error: "Model ini menerima satu gambar, atau gambar awal dan akhir." }, 400);
@@ -1116,9 +1122,9 @@ function veoFailure(body: unknown): string {
   return geminiError(body);
 }
 
-function geminiPrompt(prompt: string, imageCount: number, endPair: boolean, generateAudio: boolean): string {
+function geminiPrompt(prompt: string, imageCount: number, endPair: boolean, generateAudio: boolean, photoAnchor = false): string {
   const silent = generateAudio ? "" : "\n\nSilent video. No speech, music, or sound effects.";
-  const ugcLook = promptHasUgcLook(prompt);
+  const ugcLook = !photoAnchor && promptHasUgcLook(prompt);
   const ugcRestyle = ugcLook
     ? " Restyle camera and lighting to UGC: iPhone 17 Pro Max handheld, super high contrast, advertisement lighting. Use the still for subject and framing only. Do not keep cinematic soft lighting or filmic shallow depth of field from the still."
     : "";

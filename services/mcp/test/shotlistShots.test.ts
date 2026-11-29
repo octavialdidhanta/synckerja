@@ -31,6 +31,14 @@ describe("shot list shots", () => {
     expect(r.warnings.map((w) => [w.code, w.shots])).toEqual([["shot_talent_block_missing", ["S01"]]]);
   });
 
+  it("does not warn on a hands-only shot", () => {
+    const r = checkShotlistShots({
+      shots: [{ id: "S01", action: "Close-up: only the hands are visible as he lifts the bone.", fotos: ["foto/a.jpg"] }],
+    });
+    expect(r.warnings).toEqual([]);
+    expect(r.errors).toEqual([]);
+  });
+
   it("fills angle, bicara, done and def like Content Studio and keeps an existing def", () => {
     const doc = normalizeShotlistDocument({
       judul: "Job",

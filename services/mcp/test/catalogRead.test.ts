@@ -142,6 +142,8 @@ describe("catalog read tools", () => {
       "catalog.locations.list",
       "catalog.location.get",
       "catalog.location.photos.view",
+      "catalog.talent.list",
+      "catalog.talent.photos.view",
     ] as const) {
       const tool = MCP_TOOLS.find((item) => item.name === name);
       expect(tool?.scopes).toEqual(["content:read"]);

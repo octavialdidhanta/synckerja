@@ -268,6 +268,78 @@ export async function listCatalogLocations(admin: SupabaseClient, ctx: Session):
   };
 }
 
+export type CatalogTalentPhoto = {
+  file_path: string;
+  storage_path: string | null;
+  label: string;
+  ref: string | null;
+  position: number;
+};
+
+export type CatalogTalent = {
+  id: string;
+  name: string;
+  photos: CatalogTalentPhoto[];
+};
+
+export type CatalogTalentList = {
+  total: number;
+  talents: CatalogTalent[];
+};
+
+export async function listCatalogTalents(admin: SupabaseClient, ctx: Session): Promise<CatalogTalentList> {
+  const row = await callJson<CatalogTalentList>(admin, "mcp_list_catalog_talents", sessionArgs(ctx));
+  return {
+    total: Number(row.total ?? 0),
+    talents: (Array.isArray(row.talents) ? row.talents : []).map((talent) => ({
+      ...talent,
+      photos: Array.isArray(talent.photos) ? talent.photos : [],
+    })),
+  };
+}
+
+/** One person from the list. id and name that point at different people are invalid_input. */
+export function findCatalogTalent(list: CatalogTalentList, address: CatalogAddress): CatalogTalent {
+  const id = address.id?.trim().toLowerCase() ?? "";
+  const name = address.name?.trim().toLowerCase() ?? "";
+  if (!id && !name) throw new Error("invalid_input");
+  const byId = id ? list.talents.filter((talent) => talent.id.toLowerCase() === id) : [];
+  const byName = name ? list.talents.filter((talent) => talent.name.trim().toLowerCase() === name) : [];
+  if (id && name) {
+    if (byId.length !== 1 || byName.length !== 1 || byId[0]!.id !== byName[0]!.id) throw new Error("invalid_input");
+    return byId[0]!;
+  }
+  if (id) {
+    if (byId.length !== 1) throw new Error(byId.length ? "invalid_input" : "not_found");
+    return byId[0]!;
+  }
+  if (byName.length !== 1) throw new Error(byName.length ? "invalid_input" : "not_found");
+  return byName[0]!;
+}
+
+export async function catalogTalentPhotoSources(
+  admin: SupabaseClient,
+  ctx: Session,
+  address: CatalogAddress,
+): Promise<CatalogPhotoSet> {
+  const talent = findCatalogTalent(await listCatalogTalents(admin, ctx), address);
+  return {
+    id: talent.id,
+    name: talent.name,
+    sources: talent.photos
+      .filter((photo) => Boolean(photo.storage_path))
+      .map((photo) => ({
+        bucket: CATALOG_MEDIA_BUCKET,
+        path: photo.storage_path!,
+        label: photo.label,
+        file_path: photo.file_path,
+        kind: "talent" as const,
+        description: photo.ref,
+      })),
+    without_file: talent.photos.filter((photo) => !photo.storage_path).map((photo) => photo.label || photo.file_path),
+  };
+}
+
 export async function getCatalogLocation(
   admin: SupabaseClient,
   ctx: Session,
@@ -292,7 +364,7 @@ export type CatalogPhotoSource = {
   path: string;
   label: string;
   file_path: string | null;
-  kind: "look_item" | "look_subcategory" | "reference" | "location";
+  kind: "look_item" | "look_subcategory" | "reference" | "location" | "talent";
   areas?: string[];
   description?: string | null;
 };

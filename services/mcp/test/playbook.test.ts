@@ -17,6 +17,14 @@ describe("playbook.get", () => {
     expect(r.task).toBe("video_edit");
     expect(r.version).toMatch(/^\d{4}-\d{2}-\d{2}\.\d+$/);
     expect(r.playbook.length).toBeGreaterThan(500);
+    expect(r.playbook).toContain("The cine line is grade only");
+    expect(r.playbook).toContain("Do not write an @ filename in action");
+    expect(r.playbook).toContain("The shot vo is the same sentence as that row's VO cell in the brief");
+    expect(r.playbook).not.toContain("cine carries the movie grade");
+    expect(r.playbook).toContain("one TALENT block per checked person");
+    expect(r.playbook).toContain("catalog.talent.list");
+    expect(r.playbook).toContain("catalog.talent.photos.view");
+    expect(r.playbook).not.toContain("same person in every shot");
     expect(() => playbookGetResult({ task: "nope" })).toThrow("invalid_input");
   });
 

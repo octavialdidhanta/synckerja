@@ -12,7 +12,7 @@ export interface Tone {
   at: number;
   /** color sentence safe to put next to an iPhone UGC capture line */
   ugc: string;
-  /** full movie-grade sentence, used only when the job is cinematic */
+  /** Stored movie-grade sentence. The Flow prompt keeps only gradeOnly of it. */
   cine: string;
   /** food color stays with the product photos */
   jaga: string;
@@ -45,6 +45,23 @@ export function lookFileName(sumber: string): string {
 export function ugcColorText(text: string): string {
   return text
     .replace(FILMIC, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/^[,\s.;:]+|[,\s.;:]+$/g, "")
+    .trim();
+}
+
+/** A clause that would replace the location or the food. Dropped from the cinematic grade only. */
+const ROOM_OR_FOOD =
+  /\b(dark|low-key|low key|near-black|near black|background|kitchen|studio|practical lamps?|food)\b/i;
+
+/** Grade words from a cinematic tone sentence. Room and food clauses stay out of the Flow prompt. */
+export function gradeOnly(text: string): string {
+  return text
+    .split(/[,;.]/)
+    .map((part) => part.trim())
+    .filter((part) => part && !ROOM_OR_FOOD.test(part))
+    .join(", ")
     .replace(/\s{2,}/g, " ")
     .replace(/\s+([,.;:])/g, "$1")
     .replace(/^[,\s.;:]+|[,\s.;:]+$/g, "")

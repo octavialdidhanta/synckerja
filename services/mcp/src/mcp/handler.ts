@@ -350,6 +350,10 @@ import {
   viewCatalogProductPhotoResult,
   viewCatalogLocationPhotosInput,
   viewCatalogLocationPhotosResult,
+  viewCatalogTalentPhotosInput,
+  viewCatalogTalentPhotosResult,
+  listCatalogTalentsInput,
+  listCatalogTalentsResult,
   previewProductFieldsInput,
   previewProductFieldsResult,
   applyProductFieldsResult,
@@ -862,6 +866,11 @@ export type McpReadDeps = {
     ctx: McpAuthContext,
     address: import("../db/catalog").CatalogAddress,
   ) => Promise<import("../db/catalog").CatalogPhotoSet>;
+  listCatalogTalents: (ctx: McpAuthContext) => Promise<import("../db/catalog").CatalogTalentList>;
+  getCatalogTalentPhotos: (
+    ctx: McpAuthContext,
+    address: import("../db/catalog").CatalogAddress,
+  ) => Promise<import("../db/catalog").CatalogPhotoSet>;
   getCatalogPhoto: (ctx: McpAuthContext, bucket: string, path: string) => Promise<Uint8Array>;
   loadProductFieldContext: (
     ctx: McpAuthContext,
@@ -1241,6 +1250,8 @@ const toolInputs: Record<McpToolName, ZodTypeAny> = {
   "catalog.locations.list": listCatalogLocationsInput,
   "catalog.location.get": getCatalogLocationInput,
   "catalog.location.photos.view": viewCatalogLocationPhotosInput,
+  "catalog.talent.list": listCatalogTalentsInput,
+  "catalog.talent.photos.view": viewCatalogTalentPhotosInput,
   "catalog.style.get": getCatalogStyleInput,
   "playbook.get": playbookGetInput,
   "catalog.prompts.get": getCatalogPromptsInput,
@@ -1937,6 +1948,10 @@ async function runTool(
       return getCatalogLocationResult(ctx, args, deps.getCatalogLocation);
     case "catalog.location.photos.view":
       return viewCatalogLocationPhotosResult(ctx, args, deps.getCatalogLocationPhotos, deps.getCatalogPhoto);
+    case "catalog.talent.list":
+      return listCatalogTalentsResult(ctx, args, deps.listCatalogTalents);
+    case "catalog.talent.photos.view":
+      return viewCatalogTalentPhotosResult(ctx, args, deps.getCatalogTalentPhotos, deps.getCatalogPhoto);
     case "playbook.get":
       return playbookGetResult(args);
     case "catalog.style.get":
