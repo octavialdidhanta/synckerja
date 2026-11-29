@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { compareVersion, componentFor, componentTaskTitle, motionStatus, newestAgentVersion } from "./agentComponents";
+
+const m = (jenis: string, nama: string, animasi = "", extra: { komponen?: string; deskripsi?: string; cara?: string } = {}) => ({
+  jenis,
+  nama,
+  animasi,
+  deskripsi: extra.deskripsi ?? "",
+  cara: extra.cara ?? "",
+  komponen: extra.komponen,
+});
+
+describe("compareVersion", () => {
+  it("orders dotted versions numerically", () => {
+    expect(compareVersion("0.1.38", "0.1.23")).toBeGreaterThan(0);
+    expect(compareVersion("0.1.9", "0.1.10")).toBeLessThan(0);
+    expect(compareVersion("0.2", "0.2.0")).toBe(0);
+  });
+});
+
+describe("componentFor", () => {
+  it("maps the three current bank items (Rocky's BBQ) to Agent components", () => {
+    expect(componentFor(m("Subtitle", "Subtitle krem + bayangan tegas", "Tanpa animasi, langsung ganti tiap frasa (cut)."))).toBe("subtitle");
+    expect(componentFor(m("Label / judul", "Nama menu ketik (typewriter) di kotak kuning", "Huruf diketik satu per satu"))).toBe("judul_ketik");
+    expect(componentFor(m("Transisi", "Halftone (titik-titik) memudar ke putih", "titik halftone muncul"))).toBe("halftone");
+  });
+
+  it("returns null for kinds the Agent has no component for", () => {
+    expect(componentFor(m("Chat", "Bubble WhatsApp mengetik", "muncul mengetik… lalu pesan"))).toBeNull();
+    expect(componentFor(m("Stiker / panah", "Panah ke makanan", "garis digambar"))).toBeNull();
+    expect(componentFor(m("Transisi", "Whip pan blur", "geser cepat"))).toBeNull();
+  });
+
+  it("lets an explicit komponen win, and ignores an unknown one", () => {
+    expect(componentFor(m("Lainnya", "Tombol chat", "", { komponen: "wa_button" }))).toBe("wa_button");
+    expect(componentFor(m("Subtitle", "x", "", { komponen: "counter_angka" }))).toBeNull();
+  });
+
+  it("spots the highlighted-word subtitle", () => {
+    expect(componentFor(m("Subtitle", "Subtitle karaoke", "kata yang lagi diucapkan jadi kuning"))).toBe("subtitle_highlight");
+  });
+});
+
+describe("motionStatus", () => {
+  const wa = m("Lainnya", "Tombol WA", "", { komponen: "wa_button" });
+  it("is bisa when the laptop Agent is new enough or unknown", () => {
+    expect(motionStatus(wa, "0.1.38").state).toBe("bisa");
+    expect(motionStatus(wa, null).state).toBe("bisa");
+  });
+  it("asks for an update when the laptop Agent is older than the component", () => {
+    const s = motionStatus(wa, "0.1.20");
+    expect(s.state).toBe("update");
+  });
+  it("is belum when no component exists", () => {
+    expect(motionStatus(m("Chat", "Bubble WA"), "0.1.38").state).toBe("belum");
+  });
+});
+
+describe("helpers", () => {
+  it("picks the newest laptop version", () => {
+    expect(newestAgentVersion(["0.1.30", null, "0.1.38", "0.1.9"])).toBe("0.1.38");
+    expect(newestAgentVersion([null, undefined])).toBeNull();
+  });
+  it("names the task after the motion", () => {
+    expect(componentTaskTitle({ nama: "Bubble WhatsApp mengetik" })).toBe("Bikin komponen motion: Bubble WhatsApp mengetik");
+  });
+});

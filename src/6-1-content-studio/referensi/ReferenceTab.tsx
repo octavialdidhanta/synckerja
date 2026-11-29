@@ -6,6 +6,9 @@ import { splitJobs, type ShotJob } from "../shots/shotData";
 import { useShotData } from "../shots/useShotData";
 import { useShotSave } from "../shots/useShotSave";
 import { BeatCard, MotionCard } from "./ReferenceCards";
+import { componentTaskDescription, componentTaskTitle, motionStatus, newestAgentVersion } from "./agentComponents";
+import { useAgentDevices } from "../agent/useAgentData";
+import { supabase } from "@/shared/lib/supabaseClient";
 import { useOrgBootstrapPending } from "@/shared/auth/hooks/useOrgBootstrapPending";
 import {
   fmtT,
@@ -53,6 +56,8 @@ export function ReferenceTab({ headLeft }: Props) {
   const [root, setRoot] = useState<ReferensiRoot>("checking");
   const [files, setFiles] = useState<string[]>([]);
   const { organizationId } = useOrgBootstrapPending();
+  const devices = useAgentDevices();
+  const agentVersion = useMemo(() => newestAgentVersion((devices.data ?? []).map((d) => d.agent_devices?.agent_version)), [devices.data]);
 
   const flash = useCallback((t: string) => {
     setToast(t);
@@ -153,10 +158,51 @@ export function ReferenceTab({ headLeft }: Props) {
     }
   };
 
-  const makeStandard = (r: Reference, m: RefMotion) => {
+  // A standard the Agent cannot render yet also opens one task "Bikin komponen motion: …" (once per name).
+  const openComponentTask = async (r: Reference, m: RefMotion): Promise<"dibuat" | "sudah_ada" | "gagal"> => {
+    if (!organizationId) return "gagal";
+    const title = componentTaskTitle(m);
+    try {
+      const { data: existing, error: findError } = await supabase
+        .from("daily_tasks")
+        .select("id")
+        .eq("organization_id", organizationId)
+        .eq("title", title)
+        .neq("status", "completed")
+        .limit(1);
+      if (findError) throw findError;
+      if (existing && existing.length > 0) return "sudah_ada";
+      const { data: auth } = await supabase.auth.getUser();
+      const { error } = await supabase.from("daily_tasks").insert({
+        organization_id: organizationId,
+        title,
+        description: componentTaskDescription(r.judul, m),
+        priority: "medium",
+        status: "pending",
+        created_by: auth.user?.id ?? null,
+      });
+      if (error) throw error;
+      return "dibuat";
+    } catch {
+      return "gagal";
+    }
+  };
+
+  const makeStandard = async (r: Reference, m: RefMotion) => {
     setSel({ kind: "gaya" });
     setStyleEdit({ key: "teks", text: `${teks}\n${standardLine(r, m)}` });
-    flash("Baris baru ditambah di Gaya teks. Hapus baris lama yang bentrok, lalu Simpan");
+    if (motionStatus(m, agentVersion).state !== "belum") {
+      flash("Baris baru ditambah di Gaya teks. Hapus baris lama yang bentrok, lalu Simpan");
+      return;
+    }
+    const task = await openComponentTask(r, m);
+    flash(
+      task === "dibuat"
+        ? "Baris baru ditambah di Gaya teks. Agent belum bisa bikin ini, jadi task \"Bikin komponen\" dibuat."
+        : task === "sudah_ada"
+          ? "Baris baru ditambah di Gaya teks. Task \"Bikin komponen\" untuk ini sudah ada."
+          : "Baris baru ditambah di Gaya teks, tapi task \"Bikin komponen\" gagal dibuat. Coba lagi.",
+    );
   };
 
   const beatCard = (r: Reference, x: RefBeat, inBank: boolean) => (
@@ -185,8 +231,9 @@ export function ReferenceTab({ headLeft }: Props) {
       image={x.thumbPath ? images[x.thumbPath] : undefined}
       sample={x.samplePath ? images[x.samplePath] : undefined}
       showSource={inBank}
+      status={motionStatus(x, agentVersion)}
       onLoop={() => openRef(r, { t: x.a, loop: [x.a, x.b], key: Date.now() })}
-      onStandard={() => makeStandard(r, x)}
+      onStandard={() => void makeStandard(r, x)}
     />
   );
 
