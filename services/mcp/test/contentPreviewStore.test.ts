@@ -1,3 +1,4 @@
+import { SignJWT } from "jose";
 import { describe, expect, it } from "vitest";
 import {
   signContentConfirmation,
@@ -37,7 +38,7 @@ describe("content confirmation with a preview store", () => {
   it("keeps the token short and returns the stored payload", async () => {
     const { store, rows } = memoryStore();
     const signed = await signContentConfirmation(secret, identity, "content.briefs.create", bigPayload, new Date(), store);
-    expect(signed.confirm_token.length).toBeLessThan(600);
+    expect(signed.confirm_token).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
     expect(rows.size).toBe(1);
     const verified = await verifyContentConfirmation(secret, identity, "content.briefs.create", signed.confirm_token, new Date(), store);
     expect(verified.payload).toEqual(bigPayload);
@@ -65,6 +66,33 @@ describe("content confirmation with a preview store", () => {
     await expect(
       verifyContentConfirmation(secret, identity, "content.briefs.create", signed.confirm_token, new Date("2026-11-29T10:16:00Z"), store),
     ).rejects.toThrow("confirmation_expired");
+  });
+
+  it("still verifies a signed token that only names the stored preview", async () => {
+    const { store, rows } = memoryStore();
+    const id = crypto.randomUUID();
+    const payload = { input: { title: "Hari 1" } };
+    rows.set(id, {
+      identity,
+      tool: "content.briefs.create",
+      payload,
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    const token = await new SignJWT({
+      typ: "mcp_content_confirmation",
+      tool: "content.briefs.create",
+      org: identity.organizationId,
+      pid: id,
+    })
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(identity.userId)
+      .setJti(id)
+      .setIssuedAt()
+      .setExpirationTime("15m")
+      .sign(new TextEncoder().encode(`${secret}:mcp_content_confirmation`));
+    const verified = await verifyContentConfirmation(secret, identity, "content.briefs.create", token, new Date(), store);
+    expect(verified.payload).toEqual(payload);
+    expect(verified.confirmId).toBe(id);
   });
 
   it("still verifies an older token that carries the payload", async () => {

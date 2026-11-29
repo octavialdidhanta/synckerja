@@ -16,6 +16,7 @@ import { applyClipUpsertResult, clipUpsertPreviewInput, previewClipUpsertResult 
 import { applyClipCreateResult, clipCreatePreviewInput, previewClipCreateResult } from "../src/tools/footage/clipCreate";
 import {
   signFootageConfirmation,
+  signLegacyFootageConfirmation,
   verifyFootageConfirmation,
 } from "../src/tools/footage/confirmation";
 import { moveFootagePreviewInput } from "../src/tools/footage/move";
@@ -25,6 +26,11 @@ import { previewUsageLogResult, usageLogPreviewInput } from "../src/tools/footag
 const ctx = { userId: "user-1", organizationId: "org-1" };
 const secret = "test-secret-at-least-16";
 const previewId = "6b461c9c-dc68-4189-9383-fd548997e9b5";
+
+function owned(tool: string, expiresAt: string) {
+  return async (id: string) =>
+    id === previewId ? { userId: ctx.userId, organizationId: ctx.organizationId, tool, expiresAt } : null;
+}
 const fileKey = "PIK1/sate babi/Busy_food_court_dining_row_16a1054f.mp4";
 
 function fakeAdmin(data: unknown, error: { message: string } | null = null) {
@@ -80,11 +86,13 @@ describe("footage.clips.create", () => {
     expect(result).not.toHaveProperty("preview_id");
     expect(result.scene_count).toBe(1);
 
-    const signed = await signFootageConfirmation(secret, ctx, "footage.clips.create", previewId, new Date(Date.now() + 60_000).toISOString());
+    const createExpires = new Date(Date.now() + 60_000).toISOString();
+    const signed = await signFootageConfirmation(secret, ctx, "footage.clips.create", previewId, createExpires);
+    expect(signed.confirm_token).toBe(previewId);
     const saved = await applyClipCreateResult(
       ctx as never,
       { confirm_token: signed.confirm_token },
-      (identity, tool, token) => verifyFootageConfirmation(secret, identity, tool, token, new Date()),
+      (identity, tool, token) => verifyFootageConfirmation(secret, identity, tool, token, new Date(), owned("footage.clips.create", createExpires)),
       (identity, id) => applyFootageClipCreate(admin, identity, id),
     );
     expect(calls[1]).toEqual({
@@ -95,12 +103,13 @@ describe("footage.clips.create", () => {
   });
 
   it("refuses a confirm token signed for another footage tool", async () => {
-    const signed = await signFootageConfirmation(secret, ctx, "footage.clips.upsert", previewId, new Date(Date.now() + 60_000).toISOString());
+    const otherExpires = new Date(Date.now() + 60_000).toISOString();
+    const signed = await signFootageConfirmation(secret, ctx, "footage.clips.upsert", previewId, otherExpires);
     await expect(
       applyClipCreateResult(
         ctx as never,
         { confirm_token: signed.confirm_token },
-        (identity, tool, token) => verifyFootageConfirmation(secret, identity, tool, token, new Date()),
+        (identity, tool, token) => verifyFootageConfirmation(secret, identity, tool, token, new Date(), owned("footage.clips.upsert", otherExpires)),
         async () => {
           throw new Error("should not save");
         },
@@ -210,12 +219,12 @@ describe("footage write tools", () => {
     expect(result.after).toEqual({ product_label: "sate babi; jeroan", summary: null, origin: "foto" });
     const expiresAt = new Date(Date.now() + 60_000).toISOString();
     const signed = await signFootageConfirmation(secret, ctx, "footage.clips.upsert", previewId, expiresAt);
+    expect(signed.confirm_token).toBe(previewId);
     expect(signed.confirm_token).not.toContain(summary);
-    expect(signed.confirm_token.length).toBeLessThan(1000);
     const saved = await applyClipUpsertResult(
       ctx as never,
       { confirm_token: signed.confirm_token },
-      (identity, tool, token) => verifyFootageConfirmation(secret, identity, tool, token, new Date()),
+      (identity, tool, token) => verifyFootageConfirmation(secret, identity, tool, token, new Date(), owned("footage.clips.upsert", expiresAt)),
       (identity, id) => applyFootageClip(admin, identity, id),
     );
     expect(saved.file_key).toBe(fileKey);
@@ -248,13 +257,13 @@ describe("footage write tools", () => {
       previewId,
       expiresAt,
     );
-    expect(signed.confirm_token.length).toBeLessThan(1000);
+    expect(signed.confirm_token).toBe(previewId);
     expect(signed.confirm_token).not.toContain("orang makan");
     const { admin, calls } = fakeAdmin({ saved: true, file_key: fileKey, scene_count: 2 });
     const saved = await applySceneBatchResult(
       ctx as never,
       { confirm_token: signed.confirm_token },
-      (identity, tool, token) => verifyFootageConfirmation(secret, identity, tool, token, new Date()),
+      (identity, tool, token) => verifyFootageConfirmation(secret, identity, tool, token, new Date(), owned("footage.scenes.upsert_batch", expiresAt)),
       (identity, id) => applyFootageSceneBatch(admin, identity, id),
     );
     expect(saved).toEqual({ saved: true, file_key: fileKey, scene_count: 2 });
@@ -264,34 +273,34 @@ describe("footage write tools", () => {
     });
   });
 
+  it("still accepts a signed token from before the id was returned directly", async () => {
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const signed = await signLegacyFootageConfirmation(secret, ctx, "footage.usage.log", previewId, expiresAt);
+    expect(signed.confirm_token).not.toBe(previewId);
+    const verified = await verifyFootageConfirmation(secret, ctx, "footage.usage.log", signed.confirm_token, new Date());
+    expect(verified.previewId).toBe(previewId);
+  });
+
   it("rejects a usage token for a ban, and an expired token", async () => {
-    const signed = await signFootageConfirmation(
-      secret,
-      ctx,
-      "footage.usage.log",
-      previewId,
-      new Date(Date.now() + 60_000).toISOString(),
-    );
+    const usageExpires = new Date(Date.now() + 60_000).toISOString();
+    const signed = await signFootageConfirmation(secret, ctx, "footage.usage.log", previewId, usageExpires);
     await expect(verifyFootageConfirmation(
       secret,
       ctx,
       "footage.ban.add",
       signed.confirm_token,
       new Date(),
+      owned("footage.usage.log", usageExpires),
     )).rejects.toThrow("confirmation_invalid");
-    const expired = await signFootageConfirmation(
-      secret,
-      ctx,
-      "footage.usage.log",
-      previewId,
-      new Date(Date.now() + 1_000).toISOString(),
-    );
+    const expiredAt = new Date(Date.now() + 1_000).toISOString();
+    const expired = await signFootageConfirmation(secret, ctx, "footage.usage.log", previewId, expiredAt);
     await expect(verifyFootageConfirmation(
       secret,
       ctx,
       "footage.usage.log",
       expired.confirm_token,
       new Date(Date.now() + 5_000),
+      owned("footage.usage.log", expiredAt),
     )).rejects.toThrow("confirmation_expired");
   });
 

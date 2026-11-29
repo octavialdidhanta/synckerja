@@ -3,8 +3,8 @@ import { z } from "zod";
 
 /**
  * Preview → confirm for footage writes.
- * The token carries only the preview id. The batch itself stays in mcp_footage_previews,
- * because a few dozen scene rows do not fit in the 4000-character inventory token.
+ * confirm_token is the preview row id. The batch itself stays in mcp_footage_previews.
+ * A signed token from before this change still verifies until it expires.
  */
 
 export const FOOTAGE_CONFIRM_NEXT_STEP =
@@ -41,6 +41,16 @@ export type SignedFootageConfirmation = { confirm_token: string; expires_at: str
 
 export type VerifiedFootageConfirmation = { previewId: string };
 
+/** Row behind a uuid confirm token. Missing row is confirmation_invalid. */
+export type FootagePreviewClaim = {
+  userId: string;
+  organizationId: string;
+  tool: string;
+  expiresAt: string;
+};
+
+export type FootagePreviewLookup = (previewId: string) => Promise<FootagePreviewClaim | null>;
+
 export const confirmFootageInput = z.object({
   confirm_token: z.string().trim().min(20).max(4000),
 }).strict();
@@ -49,7 +59,8 @@ function signingKey(secret: string): Uint8Array {
   return new TextEncoder().encode(`${secret}:${CONFIRMATION_TYPE}`);
 }
 
-export async function signFootageConfirmation(
+/** Signed token kept only so a confirm already in a chat still works. New previews return the id. */
+export async function signLegacyFootageConfirmation(
   secret: string,
   identity: FootageConfirmationIdentity,
   tool: FootageConfirmableTool,
@@ -73,6 +84,18 @@ export async function signFootageConfirmation(
   return { confirm_token: token, expires_at: new Date(exp * 1000).toISOString() };
 }
 
+export async function signFootageConfirmation(
+  _secret: string,
+  _identity: FootageConfirmationIdentity,
+  _tool: FootageConfirmableTool,
+  previewId: string,
+  expiresAt: string,
+): Promise<SignedFootageConfirmation> {
+  const exp = Math.floor(new Date(expiresAt).getTime() / 1000);
+  if (!PREVIEW_ID.test(previewId) || !Number.isFinite(exp)) throw new Error("confirmation_invalid");
+  return { confirm_token: previewId, expires_at: new Date(exp * 1000).toISOString() };
+}
+
 /** Throws confirmation_invalid / confirmation_expired. A token for another tool, user, or org never verifies. */
 export async function verifyFootageConfirmation(
   secret: string,
@@ -80,7 +103,22 @@ export async function verifyFootageConfirmation(
   tool: FootageConfirmableTool,
   token: string,
   now: Date = new Date(),
+  lookup?: FootagePreviewLookup,
 ): Promise<VerifiedFootageConfirmation> {
+  const presented = token.trim();
+  if (PREVIEW_ID.test(presented)) {
+    const row = lookup ? await lookup(presented) : null;
+    if (
+      !row
+      || row.userId !== identity.userId
+      || row.organizationId !== identity.organizationId
+      || row.tool !== tool
+    ) {
+      throw new Error("confirmation_invalid");
+    }
+    if (new Date(row.expiresAt).getTime() <= now.getTime()) throw new Error("confirmation_expired");
+    return { previewId: presented };
+  }
   let payload: Record<string, unknown>;
   try {
     const verified = await jwtVerify(token, signingKey(secret), {

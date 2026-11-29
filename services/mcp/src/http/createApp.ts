@@ -171,6 +171,7 @@ import { signContentConfirmation, verifyContentConfirmation, type ContentPreview
 import {
   signFootageConfirmation as signFootageToken,
   verifyFootageConfirmation as verifyFootageToken,
+  type FootagePreviewLookup,
 } from "../tools/footage/confirmation";
 
 export type AppDeps = {
@@ -186,6 +187,8 @@ export type AppDeps = {
   accessRevokedAt: (claims: AccessClaims) => Promise<string | null>;
   /** Keeps content previews server-side so confirm tokens stay short. Omitted: the token carries the payload. */
   contentPreviewStore?: ContentPreviewStore;
+  /** Owner check for a footage confirm id. Omitted: a uuid confirm is refused; a signed token still verifies. */
+  loadFootagePreview?: FootagePreviewLookup;
   takeToolSlot: (ctx: McpAuthContext) => Promise<{ allowed: boolean; recordDenial: boolean }>;
   recordToolCall: (ctx: McpAuthContext, toolName: string, outcome: ToolCallOutcome) => Promise<void>;
   switchOrganization: (ctx: McpAuthContext, organizationId: string) => Promise<void>;
@@ -929,7 +932,7 @@ export function createApp(deps: AppDeps) {
         signFootageConfirmation: (ctx, tool, previewId, expiresAt) =>
           signFootageToken(deps.config.jwtSecret, ctx, tool, previewId, expiresAt),
         verifyFootageConfirmation: (ctx, tool, confirmToken) =>
-          verifyFootageToken(deps.config.jwtSecret, ctx, tool, confirmToken, now()),
+          verifyFootageToken(deps.config.jwtSecret, ctx, tool, confirmToken, now(), deps.loadFootagePreview),
       });
     } catch (error) {
       if (error instanceof AuthzError) {

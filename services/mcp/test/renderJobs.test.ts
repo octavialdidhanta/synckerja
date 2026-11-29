@@ -78,7 +78,11 @@ describe("render.jobs.create", () => {
     const saved = await applyRenderJobResult(
       ctx,
       { confirm_token: out.confirm_token },
-      (c, tool, token) => verifyFootageConfirmation(secret, c as never, tool, token),
+      (c, tool, token) => verifyFootageConfirmation(secret, c as never, tool, token, new Date(), async (id) =>
+        id === previewId
+          ? { userId: "user-1", organizationId: "org-1", tool, expiresAt: new Date(Date.now() + 60_000).toISOString() }
+          : null,
+      ),
       (c, id) => applyRenderJob(saver.admin, c as never, id),
     );
     expect(saved.job_id).toBe("j1");
