@@ -72,7 +72,7 @@ describe("content.briefs.create generate_voice", () => {
   });
 
   it("tells a new video to start voice from the save, and an existing video to generate after its own yes", () => {
-    expect(VIDEO_EDIT_PLAYBOOK_VERSION).toBe("2026-11-29.5");
+    expect(VIDEO_EDIT_PLAYBOOK_VERSION).toBe("2026-11-29.6");
     expect(VIDEO_EDIT_PLAYBOOK).toContain("generate_voice true");
     expect(VIDEO_EDIT_PLAYBOOK).toContain("do not also call content.briefs.voice.generate");
     expect(VIDEO_EDIT_PLAYBOOK).toContain("content.briefs.update.preview and catalog.shotlist.upsert.preview");

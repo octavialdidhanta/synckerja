@@ -540,7 +540,16 @@ import type { ToolCallOutcome } from "../db/toolGate";
 import { filterTools, isToolVisible } from "./filterTools";
 import { MCP_SERVER_INSTRUCTIONS } from "./instructions";
 import type { McpToolName } from "./registry";
-import { catalogShotFotoLookup, checkShotlistShots, loadAndFillShotFotos, normalizeShotlistDocument, SHOTLIST_CHECK_NEXT_STEP } from "../tools/catalog/shotlistShots";
+import {
+  applyShotlistDefaults,
+  catalogPresetPhotoLookup,
+  catalogShotFotoLookup,
+  checkShotlistShots,
+  loadAndFillShotFotos,
+  normalizeShotlistDocument,
+  SHOT_PRESET_UNKNOWN_NEXT_STEP,
+  SHOTLIST_CHECK_NEXT_STEP,
+} from "../tools/catalog/shotlistShots";
 
 export type McpReadDeps = {
   listContentPlans: (ctx: McpAuthContext) => Promise<ContentPlanRow[]>;
@@ -1810,8 +1819,17 @@ async function runTool(
       // Same checks the save runs (table shape, row count), so a bad brief fails before the yes.
       buildBriefMarkdown(briefWriteFrom(input).sequences);
       if ((input.caption?.trim().length ?? 0) > 2200) throw new Error("invalid_input");
-      const preparedShotlist = shotlistForCheck
-        ? await loadAndFillShotFotos(shotlistForCheck, catalogShotFotoLookup(ctx, deps))
+      const shotPhoto = catalogPresetPhotoLookup((address) => deps.getCatalogLocation(ctx, address));
+      const withDefaults = shotlistForCheck ? await applyShotlistDefaults(shotlistForCheck, shotPhoto) : null;
+      if (withDefaults?.unknownPresets.length) {
+        return {
+          error: "shot_preset_unknown",
+          shots: withDefaults.unknownPresets,
+          next_step: SHOT_PRESET_UNKNOWN_NEXT_STEP,
+        };
+      }
+      const preparedShotlist = withDefaults
+        ? await loadAndFillShotFotos(withDefaults.document, catalogShotFotoLookup(ctx, deps))
         : null;
       const shotlistCheck = preparedShotlist ? checkShotlistShots(preparedShotlist.document) : null;
       if (shotlistCheck?.errors.length) {
@@ -1849,6 +1867,10 @@ async function runTool(
         ...(preparedShotlist?.filled.length ? { fotos_filled: preparedShotlist.filled } : {}),
         ...(lines.voiceOverFilled ? { voice_over_filled: input.voice_over } : {}),
         ...(lines.shotLinesFilled.length ? { shot_lines_filled: lines.shotLinesFilled } : {}),
+        ...(withDefaults && Object.keys(withDefaults.defaultsApplied).length
+          ? { defaults_applied: withDefaults.defaultsApplied }
+          : {}),
+        ...(withDefaults?.presetsFilled.length ? { presets_filled: withDefaults.presetsFilled } : {}),
         ...(shotlistCheck?.warnings.length ? { shotlist_check: shotlistCheck } : {}),
         claim_check: claimCheck,
         ...signed,
@@ -2165,11 +2187,12 @@ async function runTool(
         deps.previewCatalogShotJobUpsert,
         deps.signFootageConfirmation,
         catalogShotFotoLookup(ctx, deps),
+        catalogPresetPhotoLookup((address) => deps.getCatalogLocation(ctx, address)),
       );
       if (out.error) return out;
-      const doc = (args as { document?: { shots?: unknown } } | null)?.document;
-      const claimCheck = await safeClaimCheck(ctx, shotlistVisualParts(doc?.shots), deps);
-      return claimCheck ? { ...out, claim_check: claimCheck } : out;
+      const { prepared_shots: preparedShots, ...shown } = out;
+      const claimCheck = await safeClaimCheck(ctx, shotlistVisualParts(preparedShots), deps);
+      return claimCheck ? { ...shown, claim_check: claimCheck } : shown;
     }
     case "catalog.shotlist.upsert":
       return applyCatalogShotlistUpsertResult(ctx, args, deps.verifyFootageConfirmation, deps.applyCatalogShotJobUpsert);

@@ -273,3 +273,137 @@ export function normalizeShotlistDocument<T extends Doc>(doc: T): T {
 export const SHOTLIST_CHECK_NEXT_STEP =
   "Nothing was previewed. Fix every item in errors. A shot without fotos needs a menu, lokasi, and area that exist in the catalog, "
   + "or an explicit fotos list. Every shot still needs an action. Then preview again.";
+export const SHOT_PRESET_UNKNOWN_NEXT_STEP =
+  "Nothing was previewed. preset is not a known shot preset. Use cta_pik1 or remove preset, then preview again.";
+
+/** Looks up one catalog photo file for a preset. Null means that photo is not in this organization. */
+export type ShotPresetPhotoLookup = (lokasi: string, namePart: string) => Promise<string | null>;
+
+const CTA_PIK1_ACTION = "Close-up of the grill emblem, slight push in. No person is visible.";
+
+const SHOT_PRESETS: Record<string, { judul: string; area: string; lokasi: string; action: string; photoName: string }> = {
+  cta_pik1: {
+    judul: "CTA PIK1",
+    area: "Panggangan",
+    lokasi: "pik1-foodcourt",
+    action: CTA_PIK1_ACTION,
+    photoName: "panggangan-emblem",
+  },
+};
+
+export type ShotlistDefaultsApplied = { lokasi?: string; area?: string; rekam?: "ugc" };
+export type ShotPresetFilled = { id: string; preset: string };
+
+export type ShotlistDefaults = {
+  document: Doc;
+  defaultsApplied: ShotlistDefaultsApplied;
+  presetsFilled: ShotPresetFilled[];
+  unknownPresets: string[];
+};
+
+function blankText(value: unknown): boolean {
+  return typeof value !== "string" || !value.trim();
+}
+
+function textOf(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/**
+ * Document lokasi and area fill shots that omit them. rekam defaults to ugc.
+ * preset cta_pik1 fills an empty closer. A value the shot already has wins. An unknown preset is refused.
+ */
+export async function applyShotlistDefaults(doc: Doc, lookup: ShotPresetPhotoLookup): Promise<ShotlistDefaults> {
+  const shots = shotsOf(doc);
+  const unknownPresets = shots.flatMap((shot, index) => {
+    const name = textOf(shot.preset);
+    return name && !SHOT_PRESETS[name] ? [idOf(shot, index)] : [];
+  });
+  if (unknownPresets.length) {
+    return { document: doc, defaultsApplied: {}, presetsFilled: [], unknownPresets };
+  }
+
+  const presetsFilled: ShotPresetFilled[] = [];
+  let withPreset = await Promise.all(shots.map(async (shot, index) => {
+    const name = textOf(shot.preset);
+    const preset = name ? SHOT_PRESETS[name] : undefined;
+    if (!preset) return shot;
+    const next: Doc = { ...shot };
+    let wrote = false;
+    if (blankText(shot.judul)) {
+      next.judul = preset.judul;
+      wrote = true;
+    }
+    if (blankText(shot.area)) {
+      next.area = preset.area;
+      wrote = true;
+    }
+    if (blankText(shot.lokasi)) {
+      next.lokasi = preset.lokasi;
+      wrote = true;
+    }
+    if (blankText(shot.action)) {
+      next.action = preset.action;
+      wrote = true;
+    }
+    if (!("fotos" in shot) && !Array.isArray(shot.fotos)) {
+      const file = await lookup(preset.lokasi, preset.photoName);
+      if (file) {
+        next.fotos = [file];
+        wrote = true;
+      }
+    }
+    if (wrote) presetsFilled.push({ id: idOf(shot, index), preset: name });
+    return next;
+  }));
+
+  const docLokasi = textOf(doc.lokasi);
+  const docArea = textOf(doc.area);
+  let lokasiApplied = false;
+  let areaApplied = false;
+  withPreset = withPreset.map((shot) => {
+    const next: Doc = { ...shot };
+    if (docLokasi && blankText(shot.lokasi)) {
+      next.lokasi = docLokasi;
+      lokasiApplied = true;
+    }
+    if (docArea && blankText(shot.area)) {
+      next.area = docArea;
+      areaApplied = true;
+    }
+    return next;
+  });
+
+  const defaultsApplied: ShotlistDefaultsApplied = {};
+  if (lokasiApplied) defaultsApplied.lokasi = docLokasi;
+  if (areaApplied) defaultsApplied.area = docArea;
+  const nextDoc: Doc = { ...doc, shots: withPreset };
+  if (blankText(doc.rekam)) {
+    nextDoc.rekam = "ugc";
+    defaultsApplied.rekam = "ugc";
+  }
+  return { document: nextDoc, defaultsApplied, presetsFilled, unknownPresets: [] };
+}
+
+/** First location photo whose file or label contains the preset name. A missing location is no photo, not an invented path. */
+export function catalogPresetPhotoLookup(
+  getLocation: (address: { id: string }) => Promise<{ photos: Array<{ file_path: string; label: string; position: number }> }>,
+): ShotPresetPhotoLookup {
+  return async (lokasi, namePart) => {
+    try {
+      const location = await getLocation({ id: lokasi });
+      const needle = namePart.toLowerCase();
+      const hit = [...location.photos]
+        .sort((a, b) => a.position - b.position)
+        .find((photo) => [photo.file_path, photo.label].some((value) => value.toLowerCase().includes(needle)));
+      const file = hit?.file_path.trim() ?? "";
+      return file || null;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "not_found" || message === "invalid_input" || message.startsWith("not_found") || message.startsWith("invalid_input")) {
+        return null;
+      }
+      throw error;
+    }
+  };
+}
