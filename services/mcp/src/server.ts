@@ -11,6 +11,7 @@ import {
 import { loadConfig } from "./config";
 import { loadContext } from "./authz/loadContext";
 import { createAdmin } from "./db/admin";
+import { supabaseContentPreviewStore } from "./db/contentPreviews";
 import { isActiveMember, loadConsentIdentity, verifySupabaseUser } from "./db/identity";
 import { listContentPlans } from "./db/listContentPlans";
 import { listContentPillarBalance, setContentPlanPillar } from "./db/contentPillars";
@@ -194,6 +195,7 @@ const app = createApp({
   loadIdentity: (userId, organizationId) => loadConsentIdentity(admin, userId, organizationId),
   loadContext: (claims) => loadContext(admin, claims),
   accessRevokedAt: (claims) => accessRevokedAt(admin, claims),
+  contentPreviewStore: supabaseContentPreviewStore(admin),
   takeToolSlot: (ctx) => takeToolSlot(admin, ctx),
   recordToolCall: (ctx, toolName, outcome) => recordToolCall(admin, ctx, toolName, outcome),
   switchOrganization: (ctx, organizationId) => switchConnectorOrganization(admin, ctx.userId, ctx.clientId, organizationId),

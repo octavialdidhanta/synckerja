@@ -167,7 +167,7 @@ import { exchangeToken } from "../oauth/token";
 import { verifyAccessToken, type AccessClaims } from "../oauth/tokens";
 import type { SchedulePlanResult } from "../tools/content/plansSchedule";
 import { signConfirmation, verifyConfirmation } from "../tools/inventory/confirmation";
-import { signContentConfirmation, verifyContentConfirmation } from "../tools/content/contentConfirmation";
+import { signContentConfirmation, verifyContentConfirmation, type ContentPreviewStore } from "../tools/content/contentConfirmation";
 import {
   signFootageConfirmation as signFootageToken,
   verifyFootageConfirmation as verifyFootageToken,
@@ -184,6 +184,8 @@ export type AppDeps = {
   ) => Promise<{ profileId: string; employeeId: string | null } | null>;
   loadContext: (claims: AccessClaims) => Promise<McpAuthContext>;
   accessRevokedAt: (claims: AccessClaims) => Promise<string | null>;
+  /** Keeps content previews server-side so confirm tokens stay short. Omitted: the token carries the payload. */
+  contentPreviewStore?: ContentPreviewStore;
   takeToolSlot: (ctx: McpAuthContext) => Promise<{ allowed: boolean; recordDenial: boolean }>;
   recordToolCall: (ctx: McpAuthContext, toolName: string, outcome: ToolCallOutcome) => Promise<void>;
   switchOrganization: (ctx: McpAuthContext, organizationId: string) => Promise<void>;
@@ -921,9 +923,9 @@ export function createApp(deps: AppDeps) {
         verifyInventoryConfirmation: (ctx, tool, confirmToken) =>
           verifyConfirmation(deps.config.jwtSecret, ctx, tool, confirmToken, now()),
         signContentConfirmation: (ctx, tool, payload) =>
-          signContentConfirmation(deps.config.jwtSecret, ctx, tool, payload, now()),
+          signContentConfirmation(deps.config.jwtSecret, ctx, tool, payload, now(), deps.contentPreviewStore),
         verifyContentConfirmation: (ctx, tool, confirmToken) =>
-          verifyContentConfirmation(deps.config.jwtSecret, ctx, tool, confirmToken, now()),
+          verifyContentConfirmation(deps.config.jwtSecret, ctx, tool, confirmToken, now(), deps.contentPreviewStore),
         signFootageConfirmation: (ctx, tool, previewId, expiresAt) =>
           signFootageToken(deps.config.jwtSecret, ctx, tool, previewId, expiresAt),
         verifyFootageConfirmation: (ctx, tool, confirmToken) =>
