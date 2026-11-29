@@ -47,6 +47,8 @@ export type ContentBriefWrite = {
   properties: BriefAssetInput[];
   caption: string | null;
   sequences: BriefSequenceInput[];
+  /** Saved only by the gate 2 (confirmed) path; null leaves the plan without a pillar. */
+  contentPillarId?: string | null;
 };
 
 function asRows<T>(data: unknown): T[] {
@@ -85,6 +87,7 @@ export async function createContentBrief(
 
 export type ContentBriefCreated = ContentBriefRecord & {
   shotlist: { external_id: string; judul: string | null; shots: number } | null;
+  pillar_name?: string | null;
 };
 
 /**
@@ -103,6 +106,7 @@ export async function createContentBriefConfirmed(
     ...args,
     p_confirm_id: confirmId,
     p_shotlist: shotlist,
+    p_content_pillar_id: input.contentPillarId ?? null,
   });
   if (error) {
     const message = error.message ?? "";

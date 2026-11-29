@@ -4,7 +4,7 @@
  * catalog; every tool named here must exist (test/playbook.test.ts).
  */
 
-export const AD_FOLLOWUP_PLAYBOOK_VERSION = "2026-11-27.1";
+export const AD_FOLLOWUP_PLAYBOOK_VERSION = "2026-11-29.1";
 
 export const AD_FOLLOWUP_PLAYBOOK = `
 # Synckerja ad follow-up brief playbook
@@ -30,6 +30,7 @@ Write nothing before all seven are read. If a source is empty or not connected, 
 ## 2. Concepts (gate 1)
 - Two or three concepts that go in different directions, each as a short storyboard table, shown in chat. Nothing is saved before the user picks one.
 - Each concept says which ad numbers and which brief differences it builds on, and which repeated customer question it answers.
+- Each concept names its content pillar and funnel stage from content.pillars.balance (aimed at shortest_funnel unless the user asks for another stage) and fits that pillar.
 - A route, direction, opening hour or place detail comes from the catalog location or from the user, never from a guess.
-- Then hand over to playbook video_edit gate 2: content.briefs.create.preview with the shot list (its claim_check, the shot list and the voice over in one message, one yes).
+- Then hand over to playbook video_edit gate 2: content.briefs.create.preview with the chosen content_pillar_id and the shot list (its claim_check, the shot list and the voice over in one message, one yes).
 `.trim();

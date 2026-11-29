@@ -29,6 +29,8 @@ const brief = {
   ],
 };
 
+const pillarId = "3e61cfaf-74cc-45da-8afc-12284a4bfbba";
+
 const shotlist = {
   judul: "Sop Sumsum Uji (PIK1, ~6s)",
   lokasi: "PIK1",
@@ -39,9 +41,21 @@ const shotlist = {
 };
 
 describe("content.briefs.create.preview input", () => {
-  it("accepts the brief with its shot list", () => {
-    expect(createBriefPreviewInput.safeParse({ ...brief, shotlist }).success).toBe(true);
-    expect(createBriefPreviewInput.safeParse(brief).success).toBe(true);
+  it("accepts the brief with its pillar and shot list", () => {
+    expect(createBriefPreviewInput.safeParse({ ...brief, content_pillar_id: pillarId, shotlist }).success).toBe(true);
+    expect(createBriefPreviewInput.safeParse({ ...brief, content_pillar_id: pillarId }).success).toBe(true);
+  });
+
+  it("refuses gate 2 without a pillar, but the older direct save stays optional", () => {
+    expect(createBriefPreviewInput.safeParse({ ...brief, shotlist }).success).toBe(false);
+    expect(createBriefPreviewInput.safeParse({ ...brief, content_pillar_id: "not-a-uuid" }).success).toBe(false);
+    expect(createBriefInput.safeParse(brief).success).toBe(true);
+  });
+
+  it("carries the pillar into the saved plan", () => {
+    const input = createBriefInput.parse({ ...brief, content_pillar_id: pillarId });
+    expect(briefWriteFrom(input).contentPillarId).toBe(pillarId);
+    expect(briefWriteFrom(createBriefInput.parse(brief)).contentPillarId).toBeNull();
   });
 
   it("refuses a shot list the server must not trust", () => {
@@ -53,8 +67,8 @@ describe("content.briefs.create.preview input", () => {
       { ...shotlist, external_id: "79316cbe" },
       { judul: "tanpa shots" },
     ];
-    for (const doc of bad) expect(createBriefPreviewInput.safeParse({ ...brief, shotlist: doc }).success).toBe(false);
-    expect(createBriefPreviewInput.safeParse({ ...brief, approved: true }).success).toBe(false);
+    for (const doc of bad) expect(createBriefPreviewInput.safeParse({ ...brief, content_pillar_id: pillarId, shotlist: doc }).success).toBe(false);
+    expect(createBriefPreviewInput.safeParse({ ...brief, content_pillar_id: pillarId, approved: true }).success).toBe(false);
   });
 });
 

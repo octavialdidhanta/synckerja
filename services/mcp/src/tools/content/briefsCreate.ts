@@ -29,6 +29,7 @@ export const createBriefInput = z.object({
   service_id: z.string().uuid().optional(),
   sub_service_id: z.string().uuid().optional(),
   feature_id: z.string().uuid().optional(),
+  content_pillar_id: z.string().uuid().optional(),
   post_aspect: z.enum(["4:5", "1:1"]).optional(),
   voice_over: z.string().max(2000).optional(),
   characters: z.array(assetSchema).max(8).optional(),
@@ -59,7 +60,9 @@ export const briefShotlistDocument = z
   })
   .refine((doc) => JSON.stringify(doc).length <= 150_000, { message: "shot list too long" });
 
+/** Gate 2 always saves a pillar, so the Content Pillar Tracker can show which funnel stage is short. */
 export const createBriefPreviewInput = createBriefInput.extend({
+  content_pillar_id: z.string().uuid(),
   shotlist: briefShotlistDocument.optional(),
 }).strict();
 
@@ -79,6 +82,7 @@ export function briefWriteFrom(data: CreateBriefInput): ContentBriefWrite {
     serviceId: data.service_id ?? null,
     subServiceId: data.sub_service_id ?? null,
     featureId: data.feature_id ?? null,
+    contentPillarId: data.content_pillar_id ?? null,
     postAspect: data.post_aspect ?? null,
     voiceOver: data.voice_over ?? null,
     characters: data.characters ?? [],

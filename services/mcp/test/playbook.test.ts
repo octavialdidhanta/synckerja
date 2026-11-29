@@ -29,6 +29,15 @@ describe("playbook.get", () => {
     expect(() => playbookGetResult({ task: "nope" })).toThrow("invalid_input");
   });
 
+  it("checks moving scenes on the strip, finds named footage before any folder, and saves a pillar", () => {
+    const video = playbookGetResult({ task: "video_edit" }).playbook;
+    expect(video).toContain("Before a scene goes into a draft, look at its footage.scenes.strip");
+    expect(video).toContain("Never ask for access to a laptop folder just to find footage");
+    expect(video).toContain("content.pillars.balance");
+    expect(video).toContain("with the content_pillar_id of the chosen concept");
+    expect(playbookGetResult({ task: "ad_followup" }).playbook).toContain("content.pillars.balance");
+  });
+
   it("serves the ad follow-up playbook that reads ads, briefs and chats before any concept", () => {
     const r = playbookGetResult({ task: "ad_followup" });
     expect(r.version).toMatch(/^\d{4}-\d{2}-\d{2}\.\d+$/);

@@ -7,10 +7,11 @@ export const updatePlanSchema = z.object({
   id: z.string().uuid(),
   title: z.string().trim().min(1).max(200).optional(),
   post_date: calendarDay.optional(),
+  content_pillar_id: z.string().uuid().optional(),
 }).strict();
 
 export const updatePlanInput = updatePlanSchema.refine(
-  (value) => value.title != null || value.post_date != null,
+  (value) => value.title != null || value.post_date != null || value.content_pillar_id != null,
 );
 
 export function updatePlanResult(
