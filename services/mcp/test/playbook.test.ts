@@ -22,6 +22,7 @@ describe("playbook.get", () => {
     expect(r.playbook).toContain("The shot vo is the same sentence as that row's VO cell in the brief");
     expect(r.playbook).not.toContain("cine carries the movie grade");
     expect(r.playbook).toContain("one TALENT block per checked person");
+    expect(r.playbook).toContain("A photo ref is the angle of that photo");
     expect(r.playbook).toContain("catalog.talent.list");
     expect(r.playbook).toContain("catalog.talent.photos.view");
     expect(r.playbook).not.toContain("same person in every shot");

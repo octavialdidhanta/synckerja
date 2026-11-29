@@ -54,7 +54,7 @@ const supabase = createClient(url, key, { auth: { persistSession: false, autoRef
 const { data, error } = await supabase.rpc("mcp_catalog_media_purge_plan", { p_grace_seconds: grace });
 if (error) throw new Error(error.message);
 const plan = data ?? {};
-const groups = ["footage", "menu_photos", "location_photos", "reference_images"];
+const groups = ["footage", "menu_photos", "location_photos", "talent_photos", "reference_images"];
 let files = 0;
 const removable = [];
 for (const group of groups) {
@@ -83,6 +83,7 @@ const commit = await supabase.rpc("mcp_catalog_media_purge_commit", {
     footage: idsOf(plan.footage),
     menu_photos: idsOf(plan.menu_photos),
     location_photos: idsOf(plan.location_photos),
+    talent_photos: idsOf(plan.talent_photos),
     reference_images: idsOf(plan.reference_images),
   },
   p_grace_seconds: grace,
