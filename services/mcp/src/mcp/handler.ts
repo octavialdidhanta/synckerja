@@ -196,7 +196,9 @@ import {
   catalogInput,
   catalogResult,
   BRIEF_CREATE_PREVIEW_NEXT_STEP,
+  briefCreateConfirmRequest,
   briefCreateFromConfirmation,
+  briefCreateSavedNextStep,
   briefWriteFrom,
   createBriefInput,
   createBriefPreviewInput,
@@ -216,6 +218,7 @@ import {
   getBriefVoiceResult,
   generateBriefVoiceInput,
   generateBriefVoiceResult,
+  queueBriefVoiceAfterCreate,
   cyclesInput,
   cyclesResult,
   departmentsInput,
@@ -1842,10 +1845,10 @@ async function runTool(
     case "content.briefs.create": {
       const parsed = createBriefToolInput.safeParse(args ?? {});
       if (!parsed.success) throw new Error("invalid_input");
-      if (parsed.data.confirm_token !== undefined) {
-        // The confirm path takes the token alone: what is saved is what the user was shown.
-        if (Object.keys(parsed.data).length !== 1) throw new Error("invalid_input");
-        const verified = await deps.verifyContentConfirmation(ctx, "content.briefs.create", parsed.data.confirm_token);
+      const confirm = briefCreateConfirmRequest(parsed.data);
+      if (confirm) {
+        // The confirm path takes the token (and optional generate_voice): what is saved is what the user was shown.
+        const verified = await deps.verifyContentConfirmation(ctx, "content.briefs.create", confirm.confirmToken);
         const { input, shotlist } = briefCreateFromConfirmation(verified.payload);
         const saved = await deps.createContentBriefConfirmed(ctx, briefWriteFrom(input), shotlist, verified.confirmId);
         const claimsUsed = await logClaimUses(ctx, deps, [...createBriefTextParts(input), ...shotlistVisualParts(shotlist?.shots)], {
@@ -1853,13 +1856,15 @@ async function runTool(
           refId: saved.id,
           label: saved.title,
         });
+        const voice = confirm.generateVoice
+          ? await queueBriefVoiceAfterCreate(ctx, saved.id, deps.getContentBrief, deps.generateBriefVoiceClip)
+          : null;
         return {
           saved: true,
           ...saved,
+          ...(voice ? { voice_status: voice } : {}),
           ...(claimsUsed.length ? { claims_used: claimsUsed } : {}),
-          next_step:
-            "Saved. Generate the voice over now with content.briefs.voice.generate (id, all_rows: true). "
-            + "Ask the user to approve the brief in Office now: an unapproved render waits on the laptop and goes up to the plan by itself once the brief is approved.",
+          next_step: briefCreateSavedNextStep(voice),
         };
       }
       const legacy = createBriefInput.safeParse(args);

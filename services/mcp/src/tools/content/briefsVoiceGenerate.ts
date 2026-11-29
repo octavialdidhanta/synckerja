@@ -80,6 +80,36 @@ function resolveNarration(brief: ContentBriefDetail, rowIndex: number): string |
   return brief.voice_over?.trim() || null;
 }
 
+/** True when at least one storyboard row has words to speak. A marker such as "(suara asli)" does not count. */
+export function hasSpeakableVoice(brief: ContentBriefDetail): boolean {
+  return rowTexts(brief).some((row) => !isNoVoMarker(row.text));
+}
+
+type RunBriefVoiceBatch = typeof generateBriefVoiceResult;
+
+/**
+ * Start all_rows after a brief is saved. Returns before ElevenLabs finishes.
+ * A failure here is logged and does not undo the save.
+ */
+export async function queueBriefVoiceAfterCreate(
+  ctx: McpAuthContext,
+  planId: string,
+  getBrief: (ctx: McpAuthContext, id: string) => Promise<ContentBriefDetail>,
+  generate: GenerateBriefVoice,
+  run: RunBriefVoiceBatch = generateBriefVoiceResult,
+): Promise<"queued" | "skipped"> {
+  try {
+    const brief = await getBrief(ctx, planId);
+    if (!hasSpeakableVoice(brief)) return "skipped";
+  } catch (error) {
+    console.error("brief_voice_queue_failed", planId, error instanceof Error ? error.message : String(error));
+  }
+  void run(ctx, { plan_id: planId, all_rows: true }, generate, getBrief).catch((error) => {
+    console.error("brief_voice_queue_failed", planId, error instanceof Error ? error.message : String(error));
+  });
+  return "queued";
+}
+
 function rowTexts(brief: ContentBriefDetail): Array<{ row: number; text: string; hasVoice: boolean; stale: boolean }> {
   const shots = brief.storyboard?.sequences.flatMap((sequence) => sequence.shots) ?? [];
   return shots.map((shot, row) => {
