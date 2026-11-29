@@ -93,4 +93,22 @@ describe("location frames", () => {
     expect(merged?.properties[0]?.propertyPath).toBe(propertyPath);
     expect(merged?.properties[0]?.description).toBe("An unpaid paper bill.");
   });
+
+  it("keeps a talent slug and drops a second face file", () => {
+    const portraitPath = `${org}/brief/${plan}/character_budi-portrait.jpg`;
+    const stored = serializeBriefConcept({
+      locations: [],
+      characters: [{ handle: "@character_budi", description: "Tenang", portraitPath }],
+      properties: [],
+    });
+    const incoming = serializeBriefConcept({
+      locations: [],
+      characters: [{ handle: "@character_budi", description: "Tenang, tanpa senyum", talentExternalId: "budi" }],
+      properties: [],
+    });
+    const merged = parseBriefConcept(mergeBriefConceptVisuals(stored, incoming));
+    expect(merged?.characters[0]?.talentExternalId).toBe("budi");
+    expect(merged?.characters[0]?.portraitPath).toBeUndefined();
+    expect(merged?.characters[0]?.description).toBe("Tenang, tanpa senyum");
+  });
 });

@@ -90,23 +90,15 @@ export function StorageUsageCard({ compact = false, className }: { compact?: boo
       </div>
 
       {!compact && modules.length > 0 && (
-        <ul className="mt-4 space-y-2">
-          {modules.map((m) => {
-            const share = data.used_bytes ? Math.round((m.bytes / data.used_bytes) * 100) : 0;
-            return (
-              <li key={m.key} className="text-xs">
-                <div className="flex justify-between gap-2">
-                  <span className="text-foreground">{m.label}</span>
-                  <span className="shrink-0 text-muted-foreground">
-                    {formatStorageBytes(m.bytes)} · {m.files.toLocaleString("id-ID")} file
-                  </span>
-                </div>
-                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                  <div className="h-1.5 rounded-full bg-primary/60" style={{ width: `${Math.max(share, 1)}%` }} />
-                </div>
-              </li>
-            );
-          })}
+        <ul className="mt-4 divide-y divide-border border-t border-border">
+          {modules.map((m) => (
+            <li key={m.key} className="flex justify-between gap-2 py-1.5 text-xs">
+              <span className="text-foreground">{m.label}</span>
+              <span className="shrink-0 text-muted-foreground">
+                {formatStorageBytes(m.bytes)} · {m.files.toLocaleString("id-ID")} file
+              </span>
+            </li>
+          ))}
         </ul>
       )}
     </Card>

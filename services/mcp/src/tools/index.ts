@@ -165,7 +165,10 @@ export {
   viewCatalogProductPhotoResult,
   viewCatalogLocationPhotosInput,
   viewCatalogLocationPhotosResult,
+  viewCatalogTalentPhotosInput,
+  viewCatalogTalentPhotosResult,
 } from "./catalog/photos";
+export { listCatalogTalentsInput, listCatalogTalentsResult } from "./catalog/talents";
 export {
   getCatalogLocationInput,
   getCatalogLocationResult,

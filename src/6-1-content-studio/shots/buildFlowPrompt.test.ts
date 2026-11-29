@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLocations, buildMenus } from "../library/libraryData";
-import { allPhotos, buildFlowPrompt, defaultSelection, ftag, productPhotos, starterSelection } from "./buildFlowPrompt";
+import { allPhotos, buildFlowPrompt, defaultSelection, ftag, productPhotos, refsForPrompt, starterSelection } from "./buildFlowPrompt";
 import { CINEMATIC_VISUAL, type Tone } from "../referensi/tone";
 import { draftFromShot } from "./shotDraft";
 import { missingMenus, parseShotJob, splitJobs } from "./shotData";
@@ -287,7 +287,108 @@ describe("buildFlowPrompt color", () => {
     const r = buildFlowPrompt({ ...base, capture: "cinematic" });
     expect(r.text).toContain(CINEMATIC_VISUAL);
     expect(r.text).toContain(tone.cine);
-    expect(r.text).toContain("Attach @look_r4.jpg");
+    expect(r.text).toContain("The Location section decides the place and the light. The look file does not replace them.");
+    expect(r.text).toContain("Food color follows the product photos.");
+    expect(r.text).toContain("Attach @look_r4.jpg as a grade example only.");
     expect(r.text).not.toContain("UGC look.");
+  });
+
+  it("drops a cinematic sentence that replaces the room or the food", () => {
+    const r = buildFlowPrompt({
+      ...base,
+      capture: "cinematic",
+      tone: {
+        ...tone,
+        cine: "dark low-key near a kitchen, warm practical lamps, saturated orange food, near-black background, amber highlights",
+      },
+    });
+    expect(r.text).toContain("amber highlights");
+    expect(r.text).not.toContain("dark low-key");
+    expect(r.text).not.toContain("practical lamp");
+    expect(r.text).not.toContain("orange food");
+    expect(r.text).not.toContain("near-black");
+    expect(r.text).not.toContain("kitchen");
+  });
+});
+
+describe("one location photo in the prompt", () => {
+  it("keeps every product photo and the location photo that matches the shot area", () => {
+    const refs = allPhotos([menus[0]], loc);
+    const chosen = refsForPrompt(refs, "Panggangan", "");
+    expect(chosen.extraLocation).toBe(true);
+    expect(chosen.locationFile).toBe("foto/grill.jpg");
+    const r = buildFlowPrompt({
+      fields,
+      menus: [menus[0]],
+      loc,
+      refs,
+      action: "Lift a bone.",
+      talk: "diam",
+      angles: 1,
+      curArea: "",
+      shotArea: "Panggangan",
+      allMenus: menus,
+    });
+    expect(r.text).toContain("@grill");
+    expect(r.text).toContain("@sup_foto1");
+    expect(r.text).not.toContain("@teras-meja");
+    expect(r.warnings).toContain("beberapa foto lokasi dicentang, prompt memakai foto/grill.jpg");
+  });
+});
+
+describe("talent faces in the prompt", () => {
+  it("writes one face line per checked person and leaves the action as it is", () => {
+    const people = [
+      {
+        id: "t1",
+        externalId: "budi",
+        nama: "Budi",
+        fotos: [
+          {
+            id: "a",
+            file: "foto/talent/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.jpg",
+            label: "Budi",
+            storagePath: null,
+            ref: "the man on the left",
+            position: 0,
+          },
+        ],
+      },
+      {
+        id: "t2",
+        externalId: "sari",
+        nama: "Sari",
+        fotos: [
+          {
+            id: "b",
+            file: "foto/talent/11111111-2222-3333-4444-555555555555.jpg",
+            label: "Sari",
+            storagePath: null,
+            ref: "",
+            position: 0,
+          },
+        ],
+      },
+    ];
+    const refs = allPhotos([menus[0]], loc, people).filter(
+      (photo) => photo.tp === "Produk" || photo.tp === "Talent" || photo.file === "foto/grill.jpg",
+    );
+    const action = "Two people sit at the table.";
+    const r = buildFlowPrompt({
+      fields,
+      menus: [menus[0]],
+      loc,
+      refs,
+      action,
+      talk: "diam",
+      angles: 1,
+      curArea: "",
+      shotArea: "Panggangan",
+      allMenus: menus,
+    });
+    expect(r.text).toContain("@aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee — the face and clothes of Budi (the man on the left)");
+    expect(r.text).toContain("@11111111-2222-3333-4444-555555555555 — the face and clothes of Sari");
+    expect(r.text).toContain(action);
+    expect(r.text).not.toContain("@character_");
   });
 });

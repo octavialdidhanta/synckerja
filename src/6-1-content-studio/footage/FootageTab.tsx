@@ -77,7 +77,6 @@ export function FootageTab({ headLeft }: Props) {
 
   const headerRight = (
     <>
-      <span className="cnt">{data ? countLabel(L, view) : ""}</span>
       <div className="top-r">
         <span className="live">{laptopLive}</span>
         <button type="button" className="fb" onClick={() => setShowFilters((v) => !v)}>
@@ -124,6 +123,7 @@ export function FootageTab({ headLeft }: Props) {
     </header>
     <div className={"wrap" + (showFilters ? " showf" : "")}>
       <aside className="side">
+        <div className="side-body">
         {opts &&
           groups.map(({ key, title }) => (
             <div className="grp" key={key}>
@@ -149,6 +149,8 @@ export function FootageTab({ headLeft }: Props) {
               </div>
             </div>
           ))}
+        </div>
+        {data ? <div className="cnt side-count">{countLabel(L, view)}</div> : null}
       </aside>
       <div className="content">
         {active.length || q.trim() ? (

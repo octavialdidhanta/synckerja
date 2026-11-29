@@ -12,6 +12,7 @@ import {
   readLook,
 } from '@/6-1-dashboard/lib/seedanceVideo';
 import { parseMarkdownTable } from '@/6-1-dashboard/utils/markdownTableUtils';
+import { loadShotStillBundle } from '@/6-1-dashboard/lib/shotStillPhotoLoad';
 
 export type BriefSceneGenerateT = (
   key: string,
@@ -288,6 +289,8 @@ export async function generateBriefSceneImageFile(params: {
   refine?: boolean;
   planId?: string;
   rowIndex?: number;
+  /** Replaces the still sentence when the image dialog edited it. Catalog photos stay attached. */
+  stillText?: string;
 }): Promise<{
   file: File;
   truncated: boolean;
@@ -338,8 +341,18 @@ export async function generateBriefSceneImageFile(params: {
     );
   }
 
+  const shotStill =
+    film?.organizationId && params.planId && typeof params.rowIndex === "number"
+      ? await loadShotStillBundle({
+          organizationId: film.organizationId,
+          planId: params.planId,
+          rowIndex: params.rowIndex,
+          stillText: params.stillText,
+        })
+      : null;
+
   const veo = findCell(headers, row, isVeoPromptHeader);
-  const look = lookFromStoryboardFilm(film, params.rowIndex ?? 0);
+  const look = shotStill ? "" : lookFromStoryboardFilm(film, params.rowIndex ?? 0);
   const namedCharacters = (film?.concept?.characters ?? []).filter((item) =>
     mentionedHandles(veo).includes(item.handle.toLowerCase()),
   );
@@ -353,23 +366,29 @@ export async function generateBriefSceneImageFile(params: {
       idea = '';
     }
   }
-  const shotPrompt = buildStoryboardShotPrompt({
-    headers,
-    row,
-    imageColumnIndex,
-    hasPortrait: Boolean(portraitImage),
-    look,
-    rowIndex: params.rowIndex,
-    context: { ...film, title: [film?.title, idea].filter(Boolean).join('\n') },
-  });
-  const refineGuide = lookIsUgc(look)
-    ? 'Make this the strongest single UGC phone photograph of that exact shot: iPhone 17 Pro Max capture, super high contrast, advertisement lighting, faithful to LOOK and the Veo prompt. Do not change the person, the place, or the action. Avoid cinematic soft light.'
-    : 'Make this the strongest single photograph of that exact shot: sharp, natural, and faithful to the Veo prompt and the reference images. Do not change the person, the place, or the action.';
+  const shotPrompt = shotStill
+    ? shotStill.prompt
+    : buildStoryboardShotPrompt({
+        headers,
+        row,
+        imageColumnIndex,
+        hasPortrait: Boolean(portraitImage),
+        look,
+        rowIndex: params.rowIndex,
+        context: { ...film, title: [film?.title, idea].filter(Boolean).join('\n') },
+      });
+  const refineGuide = shotStill
+    ? 'Make this the strongest single photograph of that exact still. Do not change the food color, the place, the light, or the person.'
+    : lookIsUgc(look)
+      ? 'Make this the strongest single UGC phone photograph of that exact shot: iPhone 17 Pro Max capture, super high contrast, advertisement lighting, faithful to LOOK and the Veo prompt. Do not change the person, the place, or the action. Avoid cinematic soft light.'
+      : 'Make this the strongest single photograph of that exact shot: sharp, natural, and faithful to the Veo prompt and the reference images. Do not change the person, the place, or the action.';
   const prompt = [
     shotPrompt,
-    buildBriefScenePrompt(headers, row, imageColumnIndex, {
-      hasCharacterReferences: characterPoseReferences.length > 0 || Boolean(portraitImage),
-    }),
+    shotStill
+      ? ''
+      : buildBriefScenePrompt(headers, row, imageColumnIndex, {
+          hasCharacterReferences: characterPoseReferences.length > 0 || Boolean(portraitImage),
+        }),
     refine ? refineGuide : '',
   ].filter(Boolean).join('\n\n');
 
@@ -387,7 +406,16 @@ export async function generateBriefSceneImageFile(params: {
     usageAction: refine ? 'refine_scene' : 'generate_scene',
     usageTarget: typeof params.rowIndex === 'number' ? `Baris ${params.rowIndex + 1}` : '',
   };
-  if (portraitImage) {
+  const talentPhotoAttached = shotStill?.attachments.some((item) => item.caption.startsWith("Talent photo")) ?? false;
+  if (shotStill) {
+    body.catalogShotRefs = true;
+    body.compositionReferences = shotStill.attachments.map((item) => ({
+      imageBase64: item.imageBase64,
+      mimeType: item.mimeType,
+      caption: item.caption,
+    }));
+  }
+  if (portraitImage && !talentPhotoAttached) {
     body.identitySheet = true;
     body.referenceImageBase64 = portraitImage.base64;
     body.referenceImageMimeType = portraitImage.mimeType;
@@ -401,7 +429,7 @@ export async function generateBriefSceneImageFile(params: {
       },
     ];
   }
-  if (characterPoseReferences.length > 0) {
+  if (!shotStill && characterPoseReferences.length > 0) {
     body.characterPoseReferences = characterPoseReferences;
   }
 

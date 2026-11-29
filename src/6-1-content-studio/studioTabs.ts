@@ -10,6 +10,7 @@ export const STUDIO_TABS = [
   { id: "footage", label: "Footage", ready: true },
   { id: "produk", label: "Produk", ready: true },
   { id: "lokasi", label: "Lokasi", ready: true },
+  { id: "talent", label: "Talent", ready: true },
   { id: "klaim", label: "Klaim", ready: true },
   { id: "shot-list", label: "Shot List", ready: true },
   { id: "referensi", label: "Referensi", ready: true },

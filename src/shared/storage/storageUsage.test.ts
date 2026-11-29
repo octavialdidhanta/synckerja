@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/shared/lib/supabaseClient", () => ({ supabase: {} }));
 vi.mock("@/shared/auth/hooks/useOrgBootstrapPending", () => ({ useOrgBootstrapPending: () => ({ organizationId: null }) }));
 
-import { formatStorageBytes, groupStorageByModule, storageUsedPercent } from "./storageUsage";
+import { formatStorageBytes, groupStorageByModule, storageQuotaPercent, storageUsedPercent } from "./storageUsage";
 import { rewriteQuotaRefusal, withStorageUploadMessages } from "./storageUploadErrors";
 
 const MB = 1024 * 1024;
@@ -30,6 +30,8 @@ describe("storage usage display", () => {
     expect(storageUsedPercent({ used_bytes: 527 * MB, quota_bytes: 5 * GB })).toBe(10.3);
     expect(storageUsedPercent({ used_bytes: 6 * GB, quota_bytes: 5 * GB })).toBe(100);
     expect(storageUsedPercent({ used_bytes: 1, quota_bytes: 0 })).toBe(0);
+    expect(storageQuotaPercent(221 * MB, 5 * GB)).toBe(4.3);
+    expect(storageQuotaPercent(695 * 1024, 5 * GB)).toBe(0);
   });
 });
 

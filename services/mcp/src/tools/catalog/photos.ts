@@ -11,6 +11,7 @@ export const PHOTO_VIEW_MAX = 8;
 
 export const viewCatalogProductPhotoInput = getCatalogProductInput;
 export const viewCatalogLocationPhotosInput = getCatalogProductInput;
+export const viewCatalogTalentPhotosInput = getCatalogProductInput;
 
 type LoadPhotos = (ctx: McpAuthContext, address: CatalogAddress) => Promise<CatalogPhotoSet>;
 type DownloadPhoto = (ctx: McpAuthContext, bucket: string, path: string) => Promise<Uint8Array>;
@@ -35,6 +36,7 @@ const KIND_LABEL: Record<CatalogPhotoSource["kind"], string> = {
   look_subcategory: "foto tampilan (subkategori)",
   reference: "foto referensi",
   location: "foto lokasi",
+  talent: "foto talent",
 };
 
 function photoLabel(n: number, source: CatalogPhotoSource): string {
@@ -50,7 +52,7 @@ async function photoResult(
   args: unknown,
   load: LoadPhotos,
   download: DownloadPhoto,
-  subject: "product" | "location",
+  subject: "product" | "location" | "talent",
 ): Promise<McpContentResult> {
   const parsed = getCatalogProductInput.safeParse(args);
   if (!parsed.success) throw new Error("invalid_input");
@@ -82,7 +84,9 @@ async function photoResult(
       shown > 0
         ? subject === "product"
           ? "These are the product's stored photos, numbered like the labels below. Describe only what is visible in them. When the first is the appearance photo (foto tampilan), it is the one picture the product must look like."
-          : "These are the location's stored photos, numbered like the labels below. Describe only what is visible in them."
+          : subject === "talent"
+            ? "These are this person's stored photos, numbered like the labels below. Describe only the face and clothes that are visible. The ref line is their place in the frame, not their expression."
+            : "These are the location's stored photos, numbered like the labels below. Describe only what is visible in them."
         : "No photo could be shown. Do not invent how it looks; ask the user for a photo.",
   };
   const content: McpContentBlock[] = [{ type: "text", text: JSON.stringify(header) }];
@@ -106,6 +110,15 @@ export function viewCatalogProductPhotoResult(
   download: DownloadPhoto,
 ): Promise<McpContentResult> {
   return photoResult(ctx, args, load, download, "product");
+}
+
+export function viewCatalogTalentPhotosResult(
+  ctx: McpAuthContext,
+  args: unknown,
+  load: LoadPhotos,
+  download: DownloadPhoto,
+): Promise<McpContentResult> {
+  return photoResult(ctx, args, load, download, "talent");
 }
 
 export function viewCatalogLocationPhotosResult(

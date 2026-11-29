@@ -3,6 +3,8 @@ export type BriefConceptAsset = {
   description: string;
   portraitPath?: string;
   bodyPath?: string;
+  /** Person slug from the Talent tab. When set, portrait and body stay empty. */
+  talentExternalId?: string;
   locationPath?: string;
   propertyPath?: string;
   visualRevision?: number;
@@ -73,6 +75,14 @@ function readPropertyPath(value: unknown): string | undefined {
   return PROPERTY_PATH.test(text) ? text : undefined;
 }
 
+const TALENT_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+function readTalentSlug(value: unknown): string | undefined {
+  const text = asText(value);
+  if (!text || text.length > 80 || !TALENT_SLUG.test(text)) return undefined;
+  return text;
+}
+
 function readRevision(value: unknown): number | undefined {
   const revision = Number(value);
   if (!Number.isFinite(revision) || revision <= 0) return undefined;
@@ -91,8 +101,10 @@ function readAssets(value: unknown, mode: "text" | "character" | "location" | "p
     if (mode === "character") {
       const portraitPath = readVisualPath(row.portraitPath, "portrait");
       const bodyPath = readVisualPath(row.bodyPath, "body");
-      if (portraitPath) asset.portraitPath = portraitPath;
-      if (bodyPath) asset.bodyPath = bodyPath;
+      const talentExternalId = readTalentSlug(row.talentExternalId);
+      if (talentExternalId) asset.talentExternalId = talentExternalId;
+      if (!talentExternalId && portraitPath) asset.portraitPath = portraitPath;
+      if (!talentExternalId && bodyPath) asset.bodyPath = bodyPath;
     }
     if (mode === "location") {
       const locationPath = readLocationPath(row.locationPath);
@@ -176,13 +188,15 @@ export function parseBriefConcept(raw: string): BriefConceptDocument | null {
 
 function keepStoredVisual(next: BriefConceptAsset, previous?: BriefConceptAsset): BriefConceptAsset {
   if (!previous) return next;
-  const portraitPath = next.portraitPath ?? previous.portraitPath;
-  const bodyPath = next.bodyPath ?? previous.bodyPath;
+  const talentExternalId = next.talentExternalId ?? previous.talentExternalId;
+  const portraitPath = talentExternalId ? undefined : next.portraitPath ?? previous.portraitPath;
+  const bodyPath = talentExternalId ? undefined : next.bodyPath ?? previous.bodyPath;
   const locationPath = next.locationPath ?? previous.locationPath;
   const propertyPath = next.propertyPath ?? previous.propertyPath;
   const visualRevision = next.visualRevision ?? previous.visualRevision;
   return {
     ...next,
+    ...(talentExternalId ? { talentExternalId } : {}),
     ...(portraitPath ? { portraitPath } : {}),
     ...(bodyPath ? { bodyPath } : {}),
     ...(locationPath ? { locationPath } : {}),

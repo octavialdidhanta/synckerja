@@ -148,6 +148,7 @@ import {
   presentCatalogProduct,
   catalogProductPhotoSources,
   catalogLocationPhotoSources,
+  catalogTalentPhotoSources,
   downloadCatalogPhoto,
   loadProductFieldMenu,
   applyCatalogProductFields,
@@ -162,6 +163,7 @@ import {
   applyIndustryTemplate,
   getCatalogStyle,
   listCatalogLocations,
+  listCatalogTalents,
   listCatalogProducts,
   listCatalogReferences,
   listCatalogShotJobs,
@@ -334,6 +336,8 @@ const app = createApp({
   getCatalogProduct: async (ctx, address) => presentCatalogProduct(admin, ctx, await getCatalogProduct(admin, ctx, address)),
   getCatalogProductPhotos: (ctx, address) => catalogProductPhotoSources(admin, ctx, address),
   getCatalogLocationPhotos: (ctx, address) => catalogLocationPhotoSources(admin, ctx, address),
+  listCatalogTalents: (ctx) => listCatalogTalents(admin, ctx),
+  getCatalogTalentPhotos: (ctx, address) => catalogTalentPhotoSources(admin, ctx, address),
   getCatalogPhoto: (ctx, bucket, path) => downloadCatalogPhoto(admin, ctx, bucket, path),
   loadProductFieldContext: async (ctx, address) => {
     const loaded = await loadProductFieldMenu(admin, ctx, address);

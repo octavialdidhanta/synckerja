@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
@@ -22,6 +22,7 @@ import {
 import { briefAuditField } from "@/6-1-dashboard/modal/briefFieldVersions";
 import type { BriefImageSceneVersion } from "@/6-1-dashboard/hook/useBriefStoryboardImages";
 import { BriefMentionField } from "@/6-1-dashboard/modal/BriefMentionField";
+import { loadShotStillSentence } from "@/6-1-dashboard/lib/shotStillPhotoLoad";
 
 type UploadImages = (
   rowIndex: number,
@@ -89,6 +90,16 @@ export function BriefImagePromptDialog({
       setText(seededPrompt);
     }
   }
+  useEffect(() => {
+    if (!open || !planId || !film?.organizationId) return;
+    let cancel = false;
+    void loadShotStillSentence(film.organizationId, planId, rowIndex).then((sentence) => {
+      if (!cancel && sentence) setText(sentence);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [open, planId, rowIndex, film?.organizationId]);
   const { data: characters = [] } = useDigitalAssetCharactersListQuery();
   const characterNamesById = Object.fromEntries(
     characters.map((character) => [character.id, character.name || character.id.slice(0, 8)]),
@@ -116,6 +127,7 @@ export function BriefImagePromptDialog({
         t,
         film,
         veoPrompt,
+        stillText: text.trim(),
         refine,
         planId,
         rowIndex,

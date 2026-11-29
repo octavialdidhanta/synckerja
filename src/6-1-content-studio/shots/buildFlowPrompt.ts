@@ -11,13 +11,16 @@ import {
   type MenuItem,
   type OrgMenuFieldDef,
 } from "../library/libraryData";
-import { CINEMATIC_VISUAL, lookFileName, ugcColorText, type Tone } from "../referensi/tone";
+import { CINEMATIC_VISUAL, gradeOnly, lookFileName, ugcColorText, type Tone } from "../referensi/tone";
+import type { TalentItem } from "../talent/talentData";
 
 export type Talk = "diam" | "ngomong";
 export type PromptFields = Record<string, string>;
 
 export interface RefPhoto extends LibraryPhoto {
-  tp: "Produk" | "Lokasi";
+  tp: "Produk" | "Lokasi" | "Talent";
+  /** Person this face photo belongs to. */
+  talentName?: string;
   /** signed URL for a photo that is not in catalog-media (the product's Item Library or subcategory photo) */
   url?: string;
 }
@@ -51,11 +54,14 @@ export function productPhotos(m: MenuItem): RefPhoto[] {
   ];
 }
 
-/** All photos the shot can use: product photos first, then location photos (refPhotos ALL). */
-export function allPhotos(menus: MenuItem[], loc: LocationItem | null): RefPhoto[] {
+/** All photos the shot can use: product photos, then location photos, then talent faces. */
+export function allPhotos(menus: MenuItem[], loc: LocationItem | null, talents: TalentItem[] = []): RefPhoto[] {
   const mp: RefPhoto[] = menus.flatMap(productPhotos);
   const lp: RefPhoto[] = (loc?.fotos ?? []).map((f) => ({ ...f, tp: "Lokasi" as const }));
-  return [...mp, ...lp];
+  const tp: RefPhoto[] = talents.flatMap((person) =>
+    person.fotos.map((f) => ({ ...f, tp: "Talent" as const, talentName: person.nama })),
+  );
+  return [...mp, ...lp, ...tp];
 }
 
 /** Areas named on the location photos, in order. */
@@ -73,6 +79,28 @@ export function starterSelection(menus: MenuItem[], loc: LocationItem | null, ar
   const fotos = loc?.fotos ?? [];
   const lp = fotos.find((f) => area && (f.area ?? []).includes(area)) ?? fotos[0];
   return new Set([...mp, ...(lp ? [lp.file] : [])]);
+}
+
+/**
+ * Photos that enter the Flow prompt. Every checked product photo stays. One location photo enters:
+ * the one whose area matches the shot, then the chip area, then the first location photo.
+ * Stored checks are not changed here.
+ */
+export function refsForPrompt(
+  refs: RefPhoto[],
+  shotArea: string,
+  curArea: string,
+): { refs: RefPhoto[]; extraLocation: boolean; locationFile: string } {
+  const products = refs.filter((r) => r.tp !== "Lokasi");
+  const locations = refs.filter((r) => r.tp === "Lokasi");
+  if (locations.length <= 1) {
+    return { refs, extraLocation: false, locationFile: locations[0]?.file ?? "" };
+  }
+  const pick =
+    locations.find((r) => shotArea && (r.area ?? []).includes(shotArea)) ??
+    locations.find((r) => curArea && (r.area ?? []).includes(curArea)) ??
+    locations[0];
+  return { refs: [...products, pick], extraLocation: true, locationFile: pick.file };
 }
 
 /** Default selection when nothing is picked: every product photo plus location photos of the area (or all). */
@@ -128,7 +156,9 @@ export function buildFlowPrompt(p: PromptInput): PromptResult {
   o.push("# " + (p.shotTitle?.trim() || T.judul || ""), "", "## 1. Format & Light", T.format ?? "", "");
   let n = 2;
 
-  const slp = p.refs.filter((r) => r.tp === "Lokasi");
+  const picked = refsForPrompt(p.refs, p.shotArea ?? "", p.curArea);
+  const refs = picked.refs;
+  const slp = refs.filter((r) => r.tp === "Lokasi");
   const sa = [...new Set(slp.flatMap((r) => r.area ?? []))];
   const pa = p.shotArea ?? "";
   const ar =
@@ -193,19 +223,21 @@ export function buildFlowPrompt(p: PromptInput): PromptResult {
     });
   }
 
-  if (p.refs.length) {
+  if (refs.length) {
     o.push(
       `## ${n++}. Reference Photos`,
       "Use the attached reference images for the exact look of the food and the place (follow the ACTION for framing and layout):",
     );
-    p.refs.forEach((r) => {
+    refs.forEach((r) => {
       const owner = p.allMenus.find((m) => productPhotos(m).some((f) => f.file === r.file));
       const what =
-        r.tp === "Produk"
-          ? r.ref
+        r.tp === "Talent"
+          ? `the face and clothes of ${r.talentName || r.label || "the person"}${r.ref ? ` (${r.ref})` : ""}`
+          : r.tp === "Produk"
             ? r.ref
-            : `the exact look of ${owner?.nama ?? "the dish"} (size, color, plating)`
-          : r.ref || r.label || "the location";
+              ? r.ref
+              : `the exact look of ${owner?.nama ?? "the dish"} (size, color, plating)`
+            : r.ref || r.label || "the location";
       o.push(`- ${ftag(r)} — ${what}`);
     });
     o.push("");
@@ -223,8 +255,15 @@ export function buildFlowPrompt(p: PromptInput): PromptResult {
   o.push(`## ${n++}. Visual Style`, cinematic ? CINEMATIC_VISUAL : (T.visual ?? ""), "");
   const tone = p.tone;
   if (tone && (tone.ugc || tone.cine)) {
+    const grade = gradeOnly(tone.cine);
     const color = cinematic
-      ? [tone.cine, tone.jaga, `Attach ${lookFileName(tone.sumber)} for the color grade only. Food color still follows the product photos.`]
+      ? [
+          "The Location section decides the place and the light. The look file does not replace them.",
+          "Food color follows the product photos.",
+          grade,
+          tone.jaga,
+          `Attach ${lookFileName(tone.sumber)} as a grade example only.`,
+        ]
       : [ugcColorText(tone.ugc), tone.jaga];
     o.push(`## ${n++}. Color`, color.filter(Boolean).join("\n"), "");
   }
@@ -261,6 +300,7 @@ export function buildFlowPrompt(p: PromptInput): PromptResult {
   if (m0 && !isFilled(m0)) warnings.push("produk belum ada deskripsinya");
   if (l && !isFilled(l)) warnings.push("lokasi belum ada deskripsinya");
   if (l && !slp.length) warnings.push("belum ada foto lokasi yang dicentang");
+  if (picked.extraLocation) warnings.push(`beberapa foto lokasi dicentang, prompt memakai ${picked.locationFile}`);
   if (p.missingMenus?.length) warnings.push("produk belum ada di katalog: " + p.missingMenus.join(", "));
   if (pa && l && ar && ar !== pa)
     warnings.push(

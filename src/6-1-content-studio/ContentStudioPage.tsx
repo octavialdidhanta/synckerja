@@ -4,6 +4,7 @@ import { AgentTab } from "./agent/AgentTab";
 import { ClaimsTab } from "./claims/ClaimsTab";
 import { FootageTab } from "./footage/FootageTab";
 import { LibraryTab } from "./library/LibraryTab";
+import { TalentTab } from "./talent/TalentTab";
 import { ReferenceTab } from "./referensi/ReferenceTab";
 import { SettingsTab } from "./settings/SettingsTab";
 import { ShotListTab } from "./shots/ShotListTab";
@@ -65,7 +66,9 @@ export default function ContentStudioPage() {
         <ReferenceTab headLeft={headLeft} />
       ) : tab === "agent" ? (
         <AgentTab headLeft={headLeft} />
-      ) : tab === "klaim" ? (
+        ) : tab === "talent" ? (
+          <TalentTab headLeft={headLeft} />
+        ) : tab === "klaim" ? (
         <ClaimsTab headLeft={headLeft} />
       ) : tab === "pengaturan" ? (
         <SettingsTab headLeft={headLeft} />
