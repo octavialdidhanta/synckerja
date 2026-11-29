@@ -26,6 +26,34 @@ export interface TalentPhotoRow {
 
 const byPos = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
 
+/** Shots whose stored fotos include any of these files. The shot text is not changed. */
+export function shotsUsingFiles(documents: unknown[], files: ReadonlySet<string>): number {
+  if (!files.size) return 0;
+  let count = 0;
+  for (const doc of documents) {
+    if (!doc || typeof doc !== "object") continue;
+    const shots = (doc as { shots?: unknown }).shots;
+    if (!Array.isArray(shots)) continue;
+    for (const shot of shots) {
+      if (!shot || typeof shot !== "object") continue;
+      const fotos = (shot as { fotos?: unknown }).fotos;
+      if (!Array.isArray(fotos)) continue;
+      if (fotos.some((file) => typeof file === "string" && files.has(file))) count += 1;
+    }
+  }
+  return count;
+}
+
+export function hideTalentMessage(kind: "photo" | "name", shotCount: number): string {
+  const lead = kind === "name"
+    ? "Hapus nama ini dan semua fotonya dari daftar?"
+    : "Hapus foto ini dari daftar?";
+  const used = shotCount > 0
+    ? ` ${shotCount} shot masih memakai ${kind === "name" ? "fotonya" : "foto ini"}. Teks shot tidak diubah.`
+    : "";
+  return `${lead}${used} Bisa dikembalikan selama 30 hari.`;
+}
+
 export function talentSlug(name: string): string {
   const slug = name
     .trim()

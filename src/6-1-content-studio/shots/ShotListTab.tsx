@@ -10,6 +10,7 @@ import { useStyleData } from "../referensi/useStyleData";
 import {
   allPhotos,
   buildFlowPrompt,
+  shotPhotoOrder,
   defaultSelection,
   ftag,
   locationAreas,
@@ -474,6 +475,13 @@ function Rakit({
   const areas = locationAreas(loc);
   const all = allPhotos(shotMenus, loc, talents);
   const sel = draft.sel ?? defaultSelection(shotMenus, loc, draft.curArea);
+  const row = shotPhotoOrder(all, sel);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const shotKey = picked ? `${picked.job.id}:${picked.shot.id}` : "quick";
+  const selKey = [...sel].sort().join("\n");
+  useEffect(() => {
+    if (rowRef.current) rowRef.current.scrollLeft = 0;
+  }, [shotKey, selKey]);
   const refs = all.filter((p) => sel.has(p.file));
   const missing = picked ? missingMenus(picked.shot, menus) : [];
   const result = buildFlowPrompt({
@@ -677,8 +685,8 @@ function Rakit({
           </>
         ) : (
           <>
-            <div className="rfg">
-              {all.map((p) => {
+            <div className="rfg" ref={rowRef}>
+              {row.map((p) => {
                 const on = sel.has(p.file);
                 const url = p.url ?? (p.storagePath ? photoUrls[p.storagePath] : undefined);
                 return (

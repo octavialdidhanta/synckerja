@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLocations, buildMenus } from "../library/libraryData";
-import { allPhotos, buildFlowPrompt, defaultSelection, ftag, productPhotos, refsForPrompt, starterSelection } from "./buildFlowPrompt";
+import { allPhotos, buildFlowPrompt, defaultSelection, ftag, productPhotos, refsForPrompt, shotPhotoOrder, starterSelection } from "./buildFlowPrompt";
 import { CINEMATIC_VISUAL, type Tone } from "../referensi/tone";
 import { draftFromShot } from "./shotDraft";
 import { missingMenus, parseShotJob, splitJobs } from "./shotData";
@@ -390,5 +390,29 @@ describe("talent faces in the prompt", () => {
     expect(r.text).toContain("@11111111-2222-3333-4444-555555555555 — the face and clothes of Sari");
     expect(r.text).toContain(action);
     expect(r.text).not.toContain("@character_");
+  });
+});
+
+describe("shot photo row", () => {
+  it("puts the checked photos of this shot on the left and keeps catalog order inside each group", () => {
+    const photos = [
+      { file: "foto/produk.jpg", tp: "Produk" },
+      { file: "foto/lokasi.jpg", tp: "Lokasi" },
+      { file: "foto/talent/a.jpg", tp: "Talent" },
+      { file: "foto/talent/b.jpg", tp: "Talent" },
+    ];
+    const ordered = shotPhotoOrder(photos, new Set(["foto/talent/a.jpg", "foto/lokasi.jpg"]));
+    expect(ordered.map((photo) => photo.file)).toEqual([
+      "foto/lokasi.jpg",
+      "foto/talent/a.jpg",
+      "foto/produk.jpg",
+      "foto/talent/b.jpg",
+    ]);
+    expect(photos.map((photo) => photo.file)).toEqual([
+      "foto/produk.jpg",
+      "foto/lokasi.jpg",
+      "foto/talent/a.jpg",
+      "foto/talent/b.jpg",
+    ]);
   });
 });

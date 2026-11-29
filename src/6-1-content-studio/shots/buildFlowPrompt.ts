@@ -54,6 +54,20 @@ export function productPhotos(m: MenuItem): RefPhoto[] {
   ];
 }
 
+/**
+ * Display order for one shot: checked photos first, then the rest.
+ * Order inside each group stays the catalog order. The stored selection is not rewritten.
+ */
+export function shotPhotoOrder<T extends { file: string }>(photos: T[], selected: ReadonlySet<string>): T[] {
+  const checked: T[] = [];
+  const rest: T[] = [];
+  for (const photo of photos) {
+    if (selected.has(photo.file)) checked.push(photo);
+    else rest.push(photo);
+  }
+  return [...checked, ...rest];
+}
+
 /** All photos the shot can use: product photos, then location photos, then talent faces. */
 export function allPhotos(menus: MenuItem[], loc: LocationItem | null, talents: TalentItem[] = []): RefPhoto[] {
   const mp: RefPhoto[] = menus.flatMap(productPhotos);
