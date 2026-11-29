@@ -2,9 +2,9 @@ import { SignJWT, jwtVerify } from "jose";
 
 /**
  * Preview → confirm for a content brief edit.
- * With a preview store, the payload the user was shown is kept server-side and the token carries only
- * its id (a few hundred characters instead of the whole brief and shot list). Without a store the token
- * carries the payload itself (older path, still verified). Inventory tokens are a different type.
+ * With a preview store, the payload stays server-side and confirm_token is that row's id.
+ * A signed token from before this change still verifies until it expires. Without a store the token
+ * carries the payload itself. Inventory tokens are a different type.
  */
 
 export const CONTENT_CONFIRMATION_TTL_SECONDS = 15 * 60;
@@ -50,17 +50,13 @@ export async function signContentConfirmation(
   const issuedAt = Math.floor(now.getTime() / 1000);
   const expiresAt = issuedAt + CONTENT_CONFIRMATION_TTL_SECONDS;
   const expiresIso = new Date(expiresAt * 1000).toISOString();
-  let claims: Record<string, unknown>;
-  let jti: string;
   if (store) {
     const previewId = await store.save(identity, tool, payload, expiresIso);
     if (!PREVIEW_ID.test(previewId)) throw new Error("preview_store_failed");
-    claims = { typ: CONFIRMATION_TYPE, tool, org: identity.organizationId, pid: previewId };
-    jti = previewId;
-  } else {
-    claims = { typ: CONFIRMATION_TYPE, tool, org: identity.organizationId, input: payload };
-    jti = crypto.randomUUID();
+    return { confirm_token: previewId, expires_at: expiresIso };
   }
+  const claims = { typ: CONFIRMATION_TYPE, tool, org: identity.organizationId, input: payload };
+  const jti = crypto.randomUUID();
   const token = await new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(identity.userId)
@@ -80,6 +76,12 @@ export async function verifyContentConfirmation(
   now: Date = new Date(),
   store?: ContentPreviewStore,
 ): Promise<VerifiedContentConfirmation> {
+  const presented = token.trim();
+  if (PREVIEW_ID.test(presented)) {
+    if (!store) throw new Error("confirmation_invalid");
+    const stored = await store.load(identity, tool, presented, now);
+    return { confirmId: presented, payload: stored };
+  }
   let payload: Record<string, unknown>;
   try {
     const verified = await jwtVerify(token, signingKey(secret), {
