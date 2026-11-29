@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { LocationItem, MenuItem } from "../library/libraryData";
 import type { ShotJob } from "../shots/shotData";
+import type { MotionStatus } from "./agentComponents";
 import { fmtT, type RefBeat, type RefMotion, type Reference } from "./referenceData";
 
 export function BeatCard({
@@ -109,6 +110,7 @@ export function MotionCard({
   image,
   sample,
   showSource,
+  status,
   onLoop,
   onStandard,
 }: {
@@ -117,6 +119,7 @@ export function MotionCard({
   image?: string;
   sample?: string;
   showSource: boolean;
+  status: MotionStatus;
   onLoop: () => void;
   onStandard: () => void;
 }) {
@@ -133,7 +136,8 @@ export function MotionCard({
         <span className="rt">
           {fmtT(x.a)}–{fmtT(x.b)}
         </span>
-        {showSource ? <span className="hint2 inl">· {r.judul}</span> : null}
+        {showSource ? <span className="hint2 inl">· {r.judul}</span> : null}{" "}
+        <MotionStatusBadge status={status} />
         <div style={{ marginTop: 4 }}>
           <b>{x.nama}</b>
         </div>
@@ -173,10 +177,34 @@ export function MotionCard({
               <button type="button" className="mini" onClick={onStandard}>
                 ★ Jadiin standar
               </button>
+              {status.state === "belum" ? (
+                <span className="hint2 inl"> Agent belum bisa bikin ini: klik juga bikin task &quot;Bikin komponen&quot;.</span>
+              ) : null}
             </div>
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/** ✅ Bisa dirender / ⬆ Perlu update Agent / 🛠 Belum ada di Agent. */
+export function MotionStatusBadge({ status }: { status: MotionStatus }) {
+  if (status.state === "bisa")
+    return (
+      <span className="st ok" title={`Komponen Agent: ${status.component.label} (sejak v${status.component.since})`}>
+        ✅ Bisa dirender
+      </span>
+    );
+  if (status.state === "update")
+    return (
+      <span className="st w" title={`Butuh Agent v${status.component.since}, laptop masih v${status.agentVersion}`}>
+        ⬆ Perlu update Agent
+      </span>
+    );
+  return (
+    <span className="st w" title="Synckerja Agent belum punya komponen untuk motion ini">
+      🛠 Belum ada di Agent
+    </span>
   );
 }

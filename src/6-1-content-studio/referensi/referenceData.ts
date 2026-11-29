@@ -34,6 +34,8 @@ export interface RefMotion extends RefSegment {
   sate: string;
   /** how to build it: Remotion, SAM 2 + RVM, chroma key, Python effect … */
   cara: string;
+  /** Agent component key Claude wrote on the document (see agentComponents.ts); empty = decide from the wording. */
+  komponen: string;
   font: RefFont | null;
   thumbPath: string | null;
   samplePath: string | null;
@@ -124,6 +126,7 @@ export function parseReference(externalId: string, doc: Doc): Reference {
         kenapa: str(x.kenapa),
         sate: str(x.sate),
         cara: str(x.cara_bikin) || str(x.cara),
+        komponen: str(x.komponen),
         font: f ? { asli: str(f.asli), mirip: strings(f.mirip), warna: strings(f.warna), catatan: str(f.catatan) } : null,
         thumbPath: path(x.storage_path),
         samplePath: path(x.sample_storage_path),

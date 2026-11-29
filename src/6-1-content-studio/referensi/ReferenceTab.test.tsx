@@ -89,6 +89,8 @@ vi.mock("./useStyleData", () => ({
     },
   }),
 }));
+vi.mock("../agent/useAgentData", () => ({ useAgentDevices: () => ({ data: [] }) }));
+vi.mock("@/shared/lib/supabaseClient", () => ({ supabase: {} }));
 vi.mock("@/shared/auth/hooks/useOrgBootstrapPending", () => ({ useOrgBootstrapPending: () => ({ organizationId: "org-1" }) }));
 
 let referensiFiles = ["baru.MOV"];
