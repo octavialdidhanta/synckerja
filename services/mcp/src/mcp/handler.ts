@@ -1,3 +1,4 @@
+import { attachCtwaToBreakdown } from "../tools/ads/breakdownCtwa";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z, type ZodRawShape, type ZodTypeAny } from "zod";
@@ -59,6 +60,7 @@ import type {
   InboxMessagesQuery,
   InboxSummaryQuery,
   InboxSummaryRow,
+  InboxCtwaAdRow,
 } from "../tools/inbox/inboxQuery";
 import type { CommentsQuery, CommentsSource } from "../tools/comments/commentsQuery";
 import type {
@@ -564,6 +566,8 @@ export type McpReadDeps = {
   listInboxConversations: (ctx: McpAuthContext, query: InboxConversationsQuery) => Promise<InboxConversationRow[]>;
   listInboxMessages: (ctx: McpAuthContext, query: InboxMessagesQuery) => Promise<InboxMessageRow[]>;
   readInboxSummary: (ctx: McpAuthContext, query: InboxSummaryQuery) => Promise<InboxSummaryRow[]>;
+  /** Optional: click-to-WhatsApp ads with buyers for inbox.summary. */
+  readInboxCtwaAds?: (ctx: McpAuthContext, query: InboxSummaryQuery) => Promise<InboxCtwaAdRow[]>;
   readSocialComments: (ctx: McpAuthContext, query: CommentsQuery) => Promise<CommentsSource>;
   readLinkedInPerformance: (
     ctx: McpAuthContext,
@@ -1507,7 +1511,7 @@ async function runTool(
     case "inbox.summary": {
       const query = parseInboxSummaryQuery(args);
       if (!query) throw new Error("invalid_input");
-      return inboxSummaryResult(ctx, query, deps.readInboxSummary);
+      return inboxSummaryResult(ctx, query, deps.readInboxSummary, deps.readInboxCtwaAds);
     }
     case "comments.list": {
       const query = parseCommentsListQuery(args);
@@ -1534,7 +1538,7 @@ async function runTool(
     case "ads.performance.breakdown": {
       const query = parseAdsBreakdownQuery(args);
       if (!query) throw new Error("invalid_input");
-      return adsBreakdownResult(ctx, query, deps.listAdsBreakdown);
+      return attachCtwaToBreakdown(ctx, await adsBreakdownResult(ctx, query, deps.listAdsBreakdown), deps.readInboxCtwaAds);
     }
     case "ads.audience.list": {
       const query = parseAdsAudienceQuery(args);

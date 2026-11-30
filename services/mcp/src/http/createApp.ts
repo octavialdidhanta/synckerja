@@ -213,6 +213,10 @@ export type AppDeps = {
     ctx: McpAuthContext,
     query: import("../tools/inbox/inboxQuery").InboxSummaryQuery,
   ) => Promise<import("../tools/inbox/inboxQuery").InboxSummaryRow[]>;
+  readInboxCtwaAds?: (
+    ctx: McpAuthContext,
+    query: import("../tools/inbox/inboxQuery").InboxSummaryQuery,
+  ) => Promise<import("../tools/inbox/inboxQuery").InboxCtwaAdRow[]>;
   readSocialComments: (
     ctx: McpAuthContext,
     query: import("../tools/comments/commentsQuery").CommentsQuery,
