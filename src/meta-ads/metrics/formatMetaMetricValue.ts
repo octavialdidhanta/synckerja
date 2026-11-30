@@ -72,6 +72,8 @@ function inferMetaKind(key: string): MetaMetricValueKind {
     key === "cpm" ||
     key === "budget" ||
     key === "leads_cost_per_lead" ||
+    key === "ctwa_revenue" ||
+    key === "ctwa_cost_per_buyer" ||
     key === "cost_per_atc" ||
     key === "cost_per_purchase" ||
     key === "atc_conversion_value" ||
@@ -84,6 +86,7 @@ function inferMetaKind(key: string): MetaMetricValueKind {
     key === "ctr" ||
     key === "traffic_visit_click_rate" ||
     key === "leads_visit_rate" ||
+    key === "ctwa_chat_to_buyer_rate" ||
     key === "click_to_view_rate" ||
     key === "view_to_atc_rate" ||
     key === "atc_to_purchase_rate"
@@ -96,6 +99,8 @@ function inferMetaKind(key: string): MetaMetricValueKind {
     key === "reach" ||
     key === "traffic_total_visit_page" ||
     key === "leads_total" ||
+    key === "ctwa_whatsapp_chats" ||
+    key === "ctwa_buyers" ||
     key === "content_views" ||
     key === "adds_to_cart" ||
     key === "purchases"

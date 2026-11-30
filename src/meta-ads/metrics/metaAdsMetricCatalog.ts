@@ -55,6 +55,22 @@ export const META_ADS_SYNCKERJA_METRIC_KEYS = [
   "leads_total",
   "leads_visit_rate",
   "leads_cost_per_lead",
+  "ctwa_whatsapp_chats",
+  "ctwa_buyers",
+  "ctwa_revenue",
+  "ctwa_cost_per_buyer",
+  "ctwa_real_roas",
+  "ctwa_chat_to_buyer_rate",
+] as const;
+
+/** CTWA attribution (chat WA dari iklan → pembeli). Tersedia di campaign, ad set, dan ad. */
+export const META_ADS_CTWA_METRIC_KEYS = [
+  "ctwa_whatsapp_chats",
+  "ctwa_buyers",
+  "ctwa_revenue",
+  "ctwa_cost_per_buyer",
+  "ctwa_real_roas",
+  "ctwa_chat_to_buyer_rate",
 ] as const;
 
 export const META_ADS_CPAS_PRESET_METRIC_KEYS = [
@@ -422,6 +438,73 @@ const SYNCKERJA_METRICS: MetaAdsMetricCatalogItem[] = [
   },
 ];
 
+const CTWA_ENTITIES: MetaAdsMetricEntity[] = ["campaign", "adset", "ad"];
+
+const CTWA_METRICS: MetaAdsMetricCatalogItem[] = [
+  {
+    key: "ctwa_whatsapp_chats",
+    labelKey: "digitalMarketing.metaAds.ctwaWhatsappChats",
+    defaultLabel: "Chat WA (Synckerja)",
+    defaultDescription:
+      "Chat WhatsApp baru dari iklan Click-to-WhatsApp ini yang tercatat di Synckerja pada rentang tanggal.",
+    valueKind: "count",
+    entities: CTWA_ENTITIES,
+    defaultSelected: false,
+    sortable: true,
+  },
+  {
+    key: "ctwa_buyers",
+    labelKey: "digitalMarketing.metaAds.ctwaBuyers",
+    defaultLabel: "Pembeli (Synckerja)",
+    defaultDescription:
+      "Chat dari iklan ini yang lead-nya ditandai bayar (Lead Conversion / Store Checkout) maks. 30 hari setelah chat pertama.",
+    valueKind: "count",
+    entities: CTWA_ENTITIES,
+    defaultSelected: false,
+    sortable: true,
+  },
+  {
+    key: "ctwa_revenue",
+    labelKey: "digitalMarketing.metaAds.ctwaRevenue",
+    defaultLabel: "Omzet (Synckerja)",
+    defaultDescription: "Total pembayaran dari pembeli iklan ini, dikurangi refund.",
+    valueKind: "currency",
+    entities: CTWA_ENTITIES,
+    defaultSelected: false,
+    sortable: true,
+  },
+  {
+    key: "ctwa_cost_per_buyer",
+    labelKey: "digitalMarketing.metaAds.ctwaCostPerBuyer",
+    defaultLabel: "Biaya / Pembeli",
+    defaultDescription: "Biaya iklan ÷ Pembeli (Synckerja).",
+    valueKind: "currency",
+    entities: CTWA_ENTITIES,
+    defaultSelected: false,
+    sortable: true,
+  },
+  {
+    key: "ctwa_real_roas",
+    labelKey: "digitalMarketing.metaAds.ctwaRealRoas",
+    defaultLabel: "ROAS nyata",
+    defaultDescription: "Omzet (Synckerja) ÷ biaya iklan.",
+    valueKind: "decimal",
+    entities: CTWA_ENTITIES,
+    defaultSelected: false,
+    sortable: true,
+  },
+  {
+    key: "ctwa_chat_to_buyer_rate",
+    labelKey: "digitalMarketing.metaAds.ctwaChatToBuyerRate",
+    defaultLabel: "Chat → Bayar %",
+    defaultDescription: "Pembeli (Synckerja) ÷ Chat WA (Synckerja) × 100.",
+    valueKind: "percent",
+    entities: CTWA_ENTITIES,
+    defaultSelected: false,
+    sortable: true,
+  },
+];
+
 export function getMetaAdsCatalogMetricKeys(): Set<string> {
   return new Set(META_ADS_ALL_METRIC_KEYS);
 }
@@ -431,8 +514,7 @@ export function getMetaAdsMetricsForEntity(entity: MetaAdsMetricEntity): MetaAds
     m.entities.includes(entity),
   );
   const cpas = CPAS_METRICS.filter((m) => m.entities.includes(entity));
-  if (entity !== "campaign") return [...performance, ...cpas];
-  return [...performance, ...cpas, ...SYNCKERJA_METRICS];
+  return [...performance, ...cpas, ...getMetaAdsSynckerjaMetricsForEntity(entity)];
 }
 
 /** Table Modify columns — excludes pinned metrics always shown in the grid. */
@@ -475,8 +557,9 @@ function getMetaAdsCampaignServiceColumns(): MetaAdsIdentityColumn[] {
 export function getMetaAdsSynckerjaMetricsForEntity(
   entity: MetaAdsMetricEntity,
 ): MetaAdsMetricCatalogItem[] {
-  if (entity !== "campaign") return [];
-  return SYNCKERJA_METRICS;
+  const ctwa = CTWA_METRICS.filter((m) => m.entities.includes(entity));
+  if (entity !== "campaign") return ctwa;
+  return [...SYNCKERJA_METRICS, ...ctwa];
 }
 
 export function getMetaAdsIdentityColumns(entity: MetaAdsMetricEntity): MetaAdsIdentityColumn[] {

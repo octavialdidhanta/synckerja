@@ -37,6 +37,7 @@ import {
 import { metaAdsReportCurrency } from "../_shared/metaAdsReportCurrency.ts";
 import { aggregateMetaRowsByService } from "../_shared/metaAdsReportByService.ts";
 import { maybeEnrichMetaCampaignRowsWithSynckerja } from "../_shared/metaAdsCampaignSynckerja.ts";
+import { maybeEnrichMetaRowsWithCtwa, type AdParents } from "../_shared/metaAdsCtwaAttribution.ts";
 import {
   addCpasCounts,
   applyCpasMetrics,
@@ -594,6 +595,23 @@ async function fetchMetaObjectsByIds(
   }
 
   return map;
+}
+
+/** Ad set and campaign ids for ad ids, for adding WhatsApp buyers up to ad set and campaign rows. */
+async function fetchAdParents(
+  graphVersion: string,
+  adIds: string[],
+  accessToken: string,
+): Promise<Map<string, AdParents>> {
+  const objects = await fetchMetaObjectsByIds(graphVersion, adIds, "adset_id,campaign_id", accessToken);
+  const parents = new Map<string, AdParents>();
+  for (const [id, obj] of objects) {
+    parents.set(id, {
+      adset_id: String(obj.adset_id ?? "").trim() || null,
+      campaign_id: String(obj.campaign_id ?? "").trim() || null,
+    });
+  }
+  return parents;
 }
 
 function insightRowId(row: Record<string, unknown>, key: string): string {
@@ -1611,6 +1629,17 @@ Deno.serve(async (req: Request) => {
           cachedRows,
         );
       }
+      if (cachedRows.length > 0) {
+        await maybeEnrichMetaRowsWithCtwa(
+          admin,
+          organizationId,
+          entity,
+          dateStart,
+          dateEnd,
+          cachedRows,
+          (adIds) => fetchAdParents(metaGraphVersion(), adIds, accessToken),
+        );
+      }
       if (entity === "ad" && cachedRows.length > 0) {
         try {
           await attachAdCreatedTimes(metaGraphVersion(), cachedRows, accessToken);
@@ -1703,6 +1732,18 @@ Deno.serve(async (req: Request) => {
       dateStart,
       dateEnd,
       rows,
+    );
+  }
+
+  if (rows.length > 0) {
+    await maybeEnrichMetaRowsWithCtwa(
+      admin,
+      organizationId,
+      entity,
+      dateStart,
+      dateEnd,
+      rows,
+      (adIds) => fetchAdParents(v, adIds, accessToken),
     );
   }
 
