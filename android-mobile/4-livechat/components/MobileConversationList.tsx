@@ -1,6 +1,8 @@
 import React from 'react';
 import { ConversationList, type WhatsAppAccountForHint } from '@/5-3-whatsapp/components/inbox/ConversationList';
 import type { LiveChatConversation } from '@/5-3-whatsapp/types';
+import { useCurrentOrg } from '@/shared/auth/hooks/useCurrentOrg';
+import { useConversationCtwaAds } from '@/5-3-whatsapp/hooks/useConversationCtwaAds';
 
 interface MobileConversationListProps {
   conversations: LiveChatConversation[];
@@ -19,5 +21,7 @@ interface MobileConversationListProps {
 
 export function MobileConversationList(props: MobileConversationListProps) {
   const { onSwipeLockChange, ...rest } = props;
-  return <ConversationList {...rest} onSwipeLockChange={onSwipeLockChange} />;
+  const { organizationId } = useCurrentOrg();
+  const { getCtwaAd } = useConversationCtwaAds(organizationId, props.conversations);
+  return <ConversationList {...rest} onSwipeLockChange={onSwipeLockChange} getCtwaAd={getCtwaAd} />;
 }
