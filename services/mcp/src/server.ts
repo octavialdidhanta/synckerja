@@ -181,7 +181,7 @@ import { createApp } from "./http/createApp";
 import { SupabaseGrantStore } from "./oauth/supabaseStore";
 import { aiEmployeeBriefGet, aiEmployeeBriefUpdate, aiEmployeeChat, aiEmployeeCommand, aiEmployeeQueueList, aiEmployeeReport, aiEmployeeRoutineUpsert, aiEmployeeRoutinesList, aiEmployeeRuns, aiEmployeeScheduleUpdate, aiEmployeeStatus, listAiEmployees } from "./db/aiEmployee";
 import { listProductKnowledge } from "./db/productKnowledge";
-import { listInboxConversations, listInboxMessages, readInboxSummary } from "./db/inbox";
+import { listInboxConversations, listInboxMessages, readInboxCtwaAds, readInboxSummary } from "./db/inbox";
 import { readSocialComments } from "./db/socialComments";
 import { readLinkedInPerformance } from "./db/linkedinPerformance";
 
@@ -213,6 +213,7 @@ const app = createApp({
   listInboxConversations: (ctx, query) => listInboxConversations(admin, ctx, query),
   listInboxMessages: (ctx, query) => listInboxMessages(admin, ctx, query),
   readInboxSummary: (ctx, query) => readInboxSummary(admin, ctx, query),
+  readInboxCtwaAds: (ctx, query) => readInboxCtwaAds(admin, ctx, query),
   readSocialComments: (ctx, query) => readSocialComments(config, ctx, query),
   readLinkedInPerformance: (ctx, query) => readLinkedInPerformance(config, ctx, query),
   listAdsAccounts: (ctx) => listAdsAccounts(admin, ctx),
