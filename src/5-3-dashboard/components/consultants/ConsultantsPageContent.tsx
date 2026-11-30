@@ -36,6 +36,8 @@ import {
 import { useLeadsTableSurveyIntegration } from '@/5-3-dashboard/hooks/useLeadsTableSurveyIntegration';
 import { useGoogleAdsConversionUploadsMap } from '@/5-3-dashboard/hooks/useGoogleAdsConversionUploadsMap';
 import { useMetaAdsConversionUploadsMap } from '@/5-3-dashboard/hooks/useMetaAdsConversionUploadsMap';
+import { useLeadCtwaAdsMap } from '@/5-3-dashboard/hooks/useLeadCtwaAdsMap';
+import { matchesCtwaAdFilter } from '@/5-3-dashboard/lib/leadCtwaAd';
 import { useGoogleAdsConnected } from '@/google-ads/hooks/useGoogleAdsConnected';
 import { useGoogleAdsIntegrationEnabled } from '@/google-ads/hooks/useGoogleAdsIntegrationEnabled';
 import { useMetaAdsConnected } from '@/meta-ads/hooks/useMetaAdsConnected';
@@ -89,6 +91,8 @@ export const ConsultantsPageContent = () => {
     useMetaAdsConversionUploadsMap(organizationId, leads);
   const { getSyncForLead: getGoogleContactsSyncForLead, isLoading: googleContactsSyncLoading } =
     useGoogleContactsSyncLinksMap(organizationId, leads);
+  const { getCtwaAdForLead, ctwaAdFilterOptions } = useLeadCtwaAdsMap(organizationId, leads);
+  const [ctwaAdFilter, setCtwaAdFilter] = useState('all');
 
   const handleAttributionSort = useCallback((column: LeadAttributionSortColumn) => {
     setAttributionSort((prev) => {
@@ -363,15 +367,21 @@ export const ConsultantsPageContent = () => {
       });
     }
 
+    // Iklan CTWA filter
+    if (ctwaAdFilter !== 'all') {
+      filtered = filtered.filter((lead) => matchesCtwaAdFilter(getCtwaAdForLead(lead), ctwaAdFilter));
+    }
+
     return filtered;
-  }, [leads, filters, clientStatuses, matchesSurveyRatingFilter]);
+  }, [leads, filters, clientStatuses, matchesSurveyRatingFilter, ctwaAdFilter, getCtwaAdForLead]);
 
   const sortedLeads = useMemo(
     () =>
       sortLeadsByAttributionColumn(filteredLeads, attributionSort, {
         getSurveyRating: (lead) => surveyRatingByLeadId.get(String(lead.id ?? "")) ?? null,
+        getCtwaAdLabel: (lead) => getCtwaAdForLead(lead as never)?.label ?? null,
       }),
-    [filteredLeads, attributionSort, surveyRatingByLeadId],
+    [filteredLeads, attributionSort, surveyRatingByLeadId, getCtwaAdForLead],
   );
 
   const convertedLeads = filteredLeads.filter(lead => (lead.lead_status?.name?.trim().toLowerCase() ?? '') === 'converted').length;
@@ -512,6 +522,12 @@ export const ConsultantsPageContent = () => {
                       value: filters.source,
                       onChange: handleSourceFilterChange,
                       options: sourceFilterOptions,
+                    }}
+                    getCtwaAdForLead={getCtwaAdForLead}
+                    ctwaAdColumnFilter={{
+                      value: ctwaAdFilter,
+                      onChange: setCtwaAdFilter,
+                      options: ctwaAdFilterOptions,
                     }}
                     createdByColumnFilter={{
                       value: filters.createdBy,

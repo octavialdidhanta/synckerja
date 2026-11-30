@@ -96,6 +96,24 @@ const METRIC_KEYS: MetaAdsSortColumnOption[] = [
     labelKey: "digitalMarketing.metaAds.leadsCostPerLead",
     defaultLabel: "Cost / Leads",
   },
+  {
+    key: "ctwa_whatsapp_chats",
+    labelKey: "digitalMarketing.metaAds.ctwaWhatsappChats",
+    defaultLabel: "Chat WA (Synckerja)",
+  },
+  { key: "ctwa_buyers", labelKey: "digitalMarketing.metaAds.ctwaBuyers", defaultLabel: "Pembeli (Synckerja)" },
+  { key: "ctwa_revenue", labelKey: "digitalMarketing.metaAds.ctwaRevenue", defaultLabel: "Omzet (Synckerja)" },
+  {
+    key: "ctwa_cost_per_buyer",
+    labelKey: "digitalMarketing.metaAds.ctwaCostPerBuyer",
+    defaultLabel: "Biaya / Pembeli",
+  },
+  { key: "ctwa_real_roas", labelKey: "digitalMarketing.metaAds.ctwaRealRoas", defaultLabel: "ROAS nyata" },
+  {
+    key: "ctwa_chat_to_buyer_rate",
+    labelKey: "digitalMarketing.metaAds.ctwaChatToBuyerRate",
+    defaultLabel: "Chat → Bayar %",
+  },
 ];
 
 const TEXT_FIELDS = new Set(["name", "campaign_name", "adset_name", "service", "delivery", "ad_toggle"]);

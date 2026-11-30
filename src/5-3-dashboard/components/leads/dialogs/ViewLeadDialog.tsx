@@ -6,6 +6,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { X, User, Calendar, BarChart3, Activity, Megaphone, MessageCircle, Magnet } from "lucide-react";
 import { format } from "date-fns";
 import { NewLead } from '@/shared/types/leads';
+import { LeadCtwaAdInfo } from '@/5-3-dashboard/components/leads/LeadCtwaAdInfo';
 import {
   getLeadStatusDisplayName,
 } from '@/5-1-leads-management/utils/leadStatusDisplay';
@@ -175,6 +176,8 @@ export const ViewLeadDialog = ({
               </div>
             </div>
           </div>
+
+          <LeadCtwaAdInfo lead={lead} />
 
           {hasAttributionDetail && (
             <div className="space-y-4">
