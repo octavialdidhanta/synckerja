@@ -62,3 +62,15 @@ describe("isCtwaOutcomePending", () => {
     expect(isCtwaOutcomePending("lost")).toBe(false);
   });
 });
+
+import { withMetaAdName } from "./leadCtwaAd";
+
+describe("withMetaAdName", () => {
+  it("uses Meta ad name when available", () => {
+    const ad = buildLeadCtwaAdMap([
+      { ticket_id: "WA-1", ctwa_referral: { source_id: "555", headline: "WhatsApp sekarang" }, ctwa_captured_at: null },
+    ]).get("WA-1")!;
+    expect(withMetaAdName(ad, new Map([["555", "Hidden Gem PIK 1"]])).label).toBe("Hidden Gem PIK 1");
+    expect(withMetaAdName(ad, new Map()).label).toBe("WhatsApp sekarang");
+  });
+});

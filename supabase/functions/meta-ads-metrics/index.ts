@@ -1502,6 +1502,24 @@ Deno.serve(async (req: Request) => {
     return await handleSetAdStatus(admin, body, organizationId);
   }
 
+  // Nama iklan untuk Ad ID CTWA (kolom Iklan di Leads, badge Livechat). Read-only.
+  if (action === "fetchAdNames") {
+    const adIds = Array.isArray(body.ad_ids)
+      ? [...new Set(body.ad_ids.map((v) => String(v ?? "").trim()).filter((v) => /^\d{5,25}$/.test(v)))]
+      : [];
+    if (adIds.length === 0) return metaAdsJson({ names: {} }, 200);
+    if (adIds.length > 200) return metaAdsJson({ error: "Too many ad_ids (max 200)" }, 400);
+    const resolved = await resolveOrgMetaAdsForMetrics(admin, organizationId, null);
+    if (!resolved) return metaAdsJson({ names: {} }, 200);
+    const objects = await fetchMetaObjectsByIds(metaGraphVersion(), adIds, "name", resolved.accessToken);
+    const names: Record<string, string> = {};
+    for (const [id, obj] of objects) {
+      const name = String(obj?.name ?? "").trim();
+      if (name) names[id] = name;
+    }
+    return metaAdsJson({ names }, 200);
+  }
+
   // MCP only: segment rows that keep `actions`, so chats and leads can be counted per segment.
   if (action === "fetchSegmentActions") {
     const dr = defaultDateRange();
