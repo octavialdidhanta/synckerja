@@ -5,9 +5,12 @@ import {
   buildCtwaAdFilterOptions,
   parseCtwaReferral,
   type LeadCtwaAd,
+  withMetaAdName,
 } from '@/5-3-dashboard/lib/leadCtwaAd';
+import { useMetaAdNames } from '@/5-3-dashboard/hooks/useMetaAdNames';
 
 const ID_CHUNK = 200;
+const EMPTY_MAP = new Map<string, LeadCtwaAd>();
 
 type ConvLike = { id: string; source?: string | null };
 
@@ -22,7 +25,7 @@ export function useConversationCtwaAds(organizationId: string | null | undefined
     [conversations],
   );
 
-  const { data: byId = new Map<string, LeadCtwaAd>() } = useQuery({
+  const { data: rawById = EMPTY_MAP } = useQuery({
     queryKey: ['livechat-ctwa-ads', organizationId, ids],
     queryFn: async () => {
       const out = new Map<string, LeadCtwaAd>();
@@ -49,6 +52,15 @@ export function useConversationCtwaAds(organizationId: string | null | undefined
     enabled: Boolean(organizationId) && ids.length > 0,
     staleTime: 60_000,
   });
+
+  const adIds = useMemo(() => [...rawById.values()].map((a) => a.adId), [rawById]);
+  const adNames = useMetaAdNames(organizationId, adIds);
+  const byId = useMemo(() => {
+    if (adNames.size === 0) return rawById;
+    const m = new Map<string, LeadCtwaAd>();
+    for (const [k, ad] of rawById) m.set(k, withMetaAdName(ad, adNames));
+    return m;
+  }, [rawById, adNames]);
 
   const getCtwaAd = useCallback((conv: ConvLike): LeadCtwaAd | null => byId.get(String(conv.id)) ?? null, [byId]);
   const ctwaAdFilterOptions = useMemo(() => buildCtwaAdFilterOptions(byId.values()), [byId]);

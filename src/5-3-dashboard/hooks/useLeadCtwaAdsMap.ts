@@ -8,9 +8,12 @@ import {
   normalizeLeadTicketId,
   type CtwaConversationRow,
   type LeadCtwaAd,
+  withMetaAdName,
 } from '@/5-3-dashboard/lib/leadCtwaAd';
+import { useMetaAdNames } from '@/5-3-dashboard/hooks/useMetaAdNames';
 
 const TICKET_CHUNK = 200;
+const EMPTY_MAP = new Map<string, LeadCtwaAd>();
 
 /**
  * Iklan CTWA asal tiap lead (via ticket WA-XXXX = whatsapp_conversations.ticket_id).
@@ -26,7 +29,7 @@ export function useLeadCtwaAdsMap(organizationId: string | null | undefined, lea
     return [...set].sort();
   }, [leads]);
 
-  const { data: byTicket = new Map<string, LeadCtwaAd>(), isLoading } = useQuery({
+  const { data: rawByTicket = EMPTY_MAP, isLoading } = useQuery({
     queryKey: ['lead-ctwa-ads', organizationId, tickets],
     queryFn: async () => {
       if (!organizationId || tickets.length === 0) return new Map<string, LeadCtwaAd>();
@@ -50,6 +53,15 @@ export function useLeadCtwaAdsMap(organizationId: string | null | undefined, lea
     enabled: Boolean(organizationId) && tickets.length > 0,
     staleTime: 60_000,
   });
+
+  const adIds = useMemo(() => [...rawByTicket.values()].map((a) => a.adId), [rawByTicket]);
+  const adNames = useMetaAdNames(organizationId, adIds);
+  const byTicket = useMemo(() => {
+    if (adNames.size === 0) return rawByTicket;
+    const m = new Map<string, LeadCtwaAd>();
+    for (const [k, ad] of rawByTicket) m.set(k, withMetaAdName(ad, adNames));
+    return m;
+  }, [rawByTicket, adNames]);
 
   const getCtwaAdForLead = useCallback(
     (lead: NewLead): LeadCtwaAd | null => byTicket.get(normalizeLeadTicketId(lead.ticket_id)) ?? null,

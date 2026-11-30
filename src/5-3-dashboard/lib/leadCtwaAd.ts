@@ -96,3 +96,9 @@ export function isCtwaOutcomePending(leadStatusName: string | null | undefined):
   const n = String(leadStatusName ?? "").trim().toLowerCase();
   return !["converted", "closed", "resolve", "lost"].includes(n);
 }
+
+/** Ganti label dengan nama iklan asli dari Meta (Ads Manager) kalau ada; headline jadi cadangan. */
+export function withMetaAdName(ad: LeadCtwaAd, names: ReadonlyMap<string, string>): LeadCtwaAd {
+  const name = ad.adId ? names.get(ad.adId)?.trim() : undefined;
+  return name ? { ...ad, label: name } : ad;
+}
