@@ -16,6 +16,8 @@ import { isResolvedStatus } from '../../constants/leadStatus';
 import { stripSurveyLinksFromText } from '@/features/customer-survey/utils/customerSurveyAgentVisibility';
 import { formatWhatsAppMediaPreviewLabel } from '../../utils/whatsappLivechatMedia';
 import { maskEmailsForDisplay } from '../../utils/maskEmailForDisplay';
+import type { LeadCtwaAd } from '@/5-3-dashboard/lib/leadCtwaAd';
+import { CtwaAdBadge } from './CtwaAdBadge';
 
 /** Ikon platform chat (akun terconnect). WhatsApp, Instagram, atau Email. */
 function ChannelIcon({ channel = 'whatsapp', className }: { channel?: string; className?: string }) {
@@ -130,6 +132,8 @@ interface ConversationListProps {
   error?: Error | null;
   /** When gesture locks to horizontal swipe, call with true so parent can disable pull-to-refresh. Call with false when gesture ends. */
   onSwipeLockChange?: (locked: boolean) => void;
+  /** Iklan CTWA asal chat (badge "Dari iklan"). */
+  getCtwaAd?: (conv: LiveChatConversation) => LeadCtwaAd | null;
 }
 
 function formatTime(iso: string | null) {
@@ -230,6 +234,7 @@ export function ConversationList({
   accountFilter = '',
   waAccountsForHint = [],
   onSwipeLockChange,
+  getCtwaAd,
 }: ConversationListProps) {
   const { t } = useAppTranslation();
   const queryClient = useQueryClient();
@@ -738,6 +743,14 @@ export function ConversationList({
                       </span>
                     )}
                   </div>
+                  {(() => {
+                    const ad = !isEmail ? getCtwaAd?.(conv) ?? null : null;
+                    return ad ? (
+                      <div className="mt-1 min-w-0">
+                        <CtwaAdBadge ad={ad} leadStatusName={leadStatusName} size="xs" />
+                      </div>
+                    ) : null;
+                  })()}
                 </div>
               </div>
             </div>

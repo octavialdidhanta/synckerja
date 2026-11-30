@@ -78,6 +78,9 @@ import { LivechatFollowUpBar } from './LivechatFollowUpBar';
 import { LivechatFollowUpDialog } from './LivechatFollowUpDialog';
 import { LivechatFlowSendDialog, LivechatComposerAttachMenu } from './flow-send';
 import { LivechatResolveHeaderButton } from './LivechatResolveHeaderButton';
+import { CtwaAdBadge } from './CtwaAdBadge';
+import { useConversationCtwaAds } from '../../hooks/useConversationCtwaAds';
+import { useCurrentOrg } from '@/shared/auth/hooks/useCurrentOrg';
 import { useWhatsAppAccounts } from '../../hooks/useWhatsAppAccounts';
 import type { Locale } from 'date-fns';
 import { Capacitor } from '@capacitor/core';
@@ -1274,6 +1277,10 @@ export function ChatThread({
   waAccounts: waAccountsProp,
 }: ChatThreadProps) {
   const isMobileViewport = useToolsModuleMobileViewport();
+  const { organizationId: ctwaOrgId } = useCurrentOrg();
+  const ctwaConvs = useMemo(() => (conversation ? [conversation] : []), [conversation]);
+  const { getCtwaAd } = useConversationCtwaAds(ctwaOrgId, ctwaConvs);
+  const ctwaAd = conversation ? getCtwaAd(conversation) : null;
   const [text, setText] = useState('');
   const [pendingMedia, setPendingMedia] = useState<PendingMedia | null>(null);
   type OptimisticEntry = {
@@ -2269,6 +2276,24 @@ export function ChatThread({
             <LivechatResolveHeaderButton conversationId={conversation.id} />
           </div>
         </>
+      )}
+      {ctwaAd && (
+        <div className="flex-shrink-0 flex min-w-0 items-center gap-2 border-b border-gray-200 bg-white px-3 py-1.5">
+          <CtwaAdBadge
+            ad={ctwaAd}
+            leadStatusName={(conversation as { lead_status_name?: string | null } | null)?.lead_status_name ?? null}
+          />
+          {ctwaAd.sourceUrl ? (
+            <a
+              href={ctwaAd.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 text-xs text-blue-700 hover:underline"
+            >
+              Lihat iklan
+            </a>
+          ) : null}
+        </div>
       )}
       {isWhatsAppConversation &&
         (conversation as WhatsAppConversation).phone_number_id &&

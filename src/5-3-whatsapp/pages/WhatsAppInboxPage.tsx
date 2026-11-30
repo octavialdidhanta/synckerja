@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useConversationCtwaAds } from '../hooks/useConversationCtwaAds';
+
+import { CTWA_AD_FILTER_ANY, CTWA_AD_FILTER_NONE, isCtwaOutcomePending, matchesCtwaAdFilter } from '@/5-3-dashboard/lib/leadCtwaAd';
 import { useSearchParams } from 'react-router-dom';
 import { getConversationTicketId } from '../components/inbox/ConversationList';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,6 +38,8 @@ import { useOptimizedSubscription } from '@/10-subscription/hooks/useOptimizedSu
 import { MetaReconnectBanner } from '@/meta-platform/components/MetaReconnectBanner';
 import { anyAccountNeedsMetaReconnect } from '@/meta-platform/lib/metaReconnectStatus';
 import { useMetaOAuthConnect } from '@/meta-platform/hooks/useMetaOAuthConnect';
+
+const CTWA_PENDING_FILTER = '__ctwa_pending__';
 
 type AccountFilterValue = '' | `wa:${string}` | `ig:${string}` | `fb:${string}` | `email:${string}`;
 
@@ -111,6 +116,7 @@ export function WhatsAppInboxPage() {
   const [searchPopupOpen, setSearchPopupOpen] = useState(false);
   const [accountFilter, setAccountFilter] = useState<AccountFilterValue>('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [ctwaAdFilter, setCtwaAdFilter] = useState<string>('all');
   const [scrollToTextInChat, setScrollToTextInChat] = useState<string | null>(null);
   const [scrollToMessageId, setScrollToMessageId] = useState<string | null>(null);
   const initialConversationId = searchParams.get('conversation');
@@ -195,6 +201,8 @@ export function WhatsAppInboxPage() {
     });
   }, [leadStatuses]);
 
+  const { getCtwaAd, ctwaAdFilterOptions } = useConversationCtwaAds(organizationId, allConversations);
+
   const conversations = useMemo(() => {
     let list = allConversations;
     if (accountFilter) {
@@ -223,8 +231,15 @@ export function WhatsAppInboxPage() {
     if (statusFilter !== 'all') {
       list = list.filter((c) => (c as { lead_status_name?: string | null }).lead_status_name === statusFilter);
     }
+    if (ctwaAdFilter === CTWA_PENDING_FILTER) {
+      list = list.filter(
+        (c) => getCtwaAd(c) != null && isCtwaOutcomePending((c as { lead_status_name?: string | null }).lead_status_name),
+      );
+    } else if (ctwaAdFilter !== 'all') {
+      list = list.filter((c) => matchesCtwaAdFilter(getCtwaAd(c), ctwaAdFilter));
+    }
     return list;
-  }, [allConversations, accountFilter, statusFilter]);
+  }, [allConversations, accountFilter, statusFilter, ctwaAdFilter, getCtwaAd]);
 
   const selectedConversation = useMemo(
     () => (selectedId ? conversations.find((c) => c.id === selectedId) ?? null : null),
@@ -303,6 +318,26 @@ export function WhatsAppInboxPage() {
                         <Search className="h-4 w-4" />
                       </button>
                     </div>
+                    {ctwaAdFilterOptions.length > 0 && (
+                      <div className="mt-1.5 min-w-0">
+                        <Select value={ctwaAdFilter} onValueChange={setCtwaAdFilter}>
+                          <SelectTrigger className="h-8 px-2 w-full text-sm font-medium text-gray-900 border-gray-200 bg-white" aria-label="Filter iklan">
+                            <SelectValue placeholder="Semua chat" />
+                          </SelectTrigger>
+                          <SelectContent className="bg-white border shadow-md z-50 max-h-[min(60vh,400px)]">
+                            <SelectItem value="all" className="text-sm">Semua chat</SelectItem>
+                            <SelectItem value={CTWA_AD_FILTER_ANY} className="text-sm">Dari iklan (semua)</SelectItem>
+                            <SelectItem value={CTWA_PENDING_FILTER} className="text-sm">Dari iklan, belum ditandai</SelectItem>
+                            <SelectItem value={CTWA_AD_FILTER_NONE} className="text-sm">Bukan dari iklan</SelectItem>
+                            {ctwaAdFilterOptions.map((o) => (
+                              <SelectItem key={o.id} value={o.id} className="text-sm">
+                                Iklan: {o.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
                   </div>
                   <Dialog open={searchPopupOpen} onOpenChange={(open) => { setSearchPopupOpen(open); if (!open) setConversationSearch(''); }}>
                     <DialogContent className="sm:max-w-md max-h-[85vh] overflow-hidden flex flex-col p-4">
@@ -341,6 +376,7 @@ export function WhatsAppInboxPage() {
                       initialTicketId={initialTicketId}
                       searchQuery={conversationSearch.trim()}
                       accountFilter={accountFilter || undefined}
+                      getCtwaAd={getCtwaAd}
                       waAccountsForHint={waAccounts.map((a) => ({ display_phone_number: a.display_phone_number, phone_number_id: a.phone_number_id }))}
                     />
                   </div>

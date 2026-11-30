@@ -50,3 +50,15 @@ describe("leadCtwaAd", () => {
     expect(matchesCtwaAdFilter(ad, "120001")).toBe(false);
   });
 });
+
+import { isCtwaOutcomePending } from "./leadCtwaAd";
+
+describe("isCtwaOutcomePending", () => {
+  it("is pending until converted or closed", () => {
+    expect(isCtwaOutcomePending("Open")).toBe(true);
+    expect(isCtwaOutcomePending(null)).toBe(true);
+    expect(isCtwaOutcomePending("Converted")).toBe(false);
+    expect(isCtwaOutcomePending("Resolve")).toBe(false);
+    expect(isCtwaOutcomePending("lost")).toBe(false);
+  });
+});

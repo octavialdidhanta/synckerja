@@ -87,3 +87,12 @@ export function matchesCtwaAdFilter(ad: LeadCtwaAd | null, filter: string): bool
   if (filter === CTWA_AD_FILTER_NONE) return ad == null;
   return ad?.filterKey === filter;
 }
+
+/**
+ * Chat dari iklan yang hasilnya belum ditandai: lead belum Converted dan belum Resolve/Closed/Lost.
+ * Dipakai untuk penanda "belum ditandai bayar/batal" di livechat.
+ */
+export function isCtwaOutcomePending(leadStatusName: string | null | undefined): boolean {
+  const n = String(leadStatusName ?? "").trim().toLowerCase();
+  return !["converted", "closed", "resolve", "lost"].includes(n);
+}
