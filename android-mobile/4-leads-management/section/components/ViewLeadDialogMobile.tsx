@@ -1,4 +1,5 @@
 import React from 'react';
+import { LeadCtwaAdInfo } from '@/5-3-dashboard/components/leads/LeadCtwaAdInfo';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
@@ -260,6 +261,8 @@ export function ViewLeadDialogMobile({
               </div>
             </div>
           </section>
+
+          <LeadCtwaAdInfo lead={lead} compact />
 
           {hasAttributionDetail && (
             <section className="rounded-lg border border-border bg-muted/15 overflow-hidden">

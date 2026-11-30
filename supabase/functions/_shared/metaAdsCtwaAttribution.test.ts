@@ -43,8 +43,7 @@ function fakeAdmin(result: { data?: unknown[]; error?: { message: string } }) {
   const calls: Record<string, unknown>[] = [];
   return {
     calls,
-    // deno-lint-ignore no-explicit-any
-    client: { rpc: (_fn: string, args: Record<string, unknown>) => (calls.push(args), Promise.resolve({ data: result.data ?? null, error: result.error ?? null })) } as any,
+    client: { rpc: (_fn: string, args: Record<string, unknown>) => (calls.push(args), Promise.resolve({ data: result.data ?? null, error: result.error ?? null })) } as unknown as Parameters<typeof maybeEnrichMetaRowsWithCtwa>[0],
   };
 }
 

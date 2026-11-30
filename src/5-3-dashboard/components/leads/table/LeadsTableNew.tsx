@@ -62,6 +62,8 @@ import { LeadGoogleContactsSyncCell } from "@/5-3-dashboard/components/leads/tab
 import type { GoogleAdsSyncUploadRecord } from "@/5-3-dashboard/hooks/useGoogleAdsConversionUploadsMap";
 import type { MetaAdsSyncUploadRecord } from "@/5-3-dashboard/hooks/useMetaAdsConversionUploadsMap";
 import type { GoogleContactsSyncLinkRecord } from "@/5-3-dashboard/hooks/useGoogleContactsSyncLinksMap";
+import type { LeadCtwaAd } from "@/5-3-dashboard/lib/leadCtwaAd";
+import { CTWA_AD_FILTER_ANY, CTWA_AD_FILTER_NONE } from "@/5-3-dashboard/lib/leadCtwaAd";
 
 type CategoryColumnFilterConfig = {
   value: string;
@@ -194,6 +196,9 @@ interface LeadsTableNewProps {
   getGoogleAdsSyncForLead?: (lead: NewLead) => GoogleAdsSyncUploadRecord | null;
   googleAdsSyncLoading?: boolean;
   googleAdsUploadsEnabled?: boolean;
+  /** Kolom Iklan: iklan Click-to-WhatsApp asal lead (dari chat WA). */
+  getCtwaAdForLead?: (lead: NewLead) => LeadCtwaAd | null;
+  ctwaAdColumnFilter?: SourceColumnFilterConfig | null;
   showMetaAdsSyncColumn?: boolean;
   getMetaAdsSyncForLead?: (lead: NewLead) => MetaAdsSyncUploadRecord | null;
   metaAdsSyncLoading?: boolean;
@@ -297,6 +302,8 @@ export default function LeadsTableNew({
   getGoogleAdsSyncForLead,
   googleAdsSyncLoading = false,
   googleAdsUploadsEnabled = true,
+  getCtwaAdForLead,
+  ctwaAdColumnFilter,
   showMetaAdsSyncColumn = false,
   getMetaAdsSyncForLead,
   metaAdsSyncLoading = false,
@@ -574,6 +581,8 @@ export default function LeadsTableNew({
     }
   };
 
+  const showCtwaAdColumn = Boolean(getCtwaAdForLead) && !pickerSelection;
+
   const tableHeaders = useMemo((): TableHeadCol[] => {
     const pick: TableHeadCol[] = pickerSelection
       ? [{ key: "pick", label: "", width: "w-11" }]
@@ -625,6 +634,16 @@ export default function LeadsTableNew({
         sortKey: "web_id",
       },
       { key: "source", label: "Source", width: "w-[100px]", sortKey: "source" },
+      ...(showCtwaAdColumn
+        ? [
+            {
+              key: "ctwa_ad",
+              label: t("leadsManagement.table.ctwaAd", "Iklan"),
+              width: "w-[200px] max-w-[220px]",
+              sortKey: "ctwa_ad" as const,
+            },
+          ]
+        : []),
       { key: "utm_campaign", label: "UTM Campaign", width: "w-[250px] max-w-[250px]", sortKey: "utm_campaign" },
       { key: "utm_source", label: "UTM Source", width: "w-[110px]", sortKey: "utm_source" },
       { key: "utm_medium", label: "UTM Medium", width: "w-[120px]", sortKey: "utm_medium" },
@@ -686,7 +705,7 @@ export default function LeadsTableNew({
       { key: "survey_comment", label: t("leadsManagement.table.surveyComment", "Keterangan"), width: "w-[160px] max-w-[200px]" },
       ...(pickerSelection ? [] : [{ key: "actions" as const, label: "Actions", width: "w-[100px]" }]),
     ];
-  }, [pickerSelection, showGoogleAdsSyncColumn, showMetaAdsSyncColumn, showGoogleContactsSyncColumn, t]);
+  }, [pickerSelection, showGoogleAdsSyncColumn, showMetaAdsSyncColumn, showGoogleContactsSyncColumn, showCtwaAdColumn, t]);
 
   const tableColCount = tableHeaders.length;
 
@@ -913,6 +932,24 @@ export default function LeadsTableNew({
               label: o.label,
             })),
             t("leadsManagement.table.filterWebProperty", "Filter web / property"),
+          )}
+        </div>
+      );
+    }
+    if (header.key === "ctwa_ad" && ctwaAdColumnFilter) {
+      return (
+        <div className="inline-flex max-w-full min-w-0 items-center gap-0.5">
+          {renderAttributionSortHead(header)}
+          {renderLeadColumnFilterDropdown(
+            ctwaAdColumnFilter.value,
+            ctwaAdColumnFilter.onChange,
+            t("leadsManagement.filters.allCtwaAds", "Semua lead"),
+            [
+              { key: CTWA_AD_FILTER_ANY, value: CTWA_AD_FILTER_ANY, label: t("leadsManagement.filters.anyCtwaAd", "Dari iklan (semua)") },
+              { key: CTWA_AD_FILTER_NONE, value: CTWA_AD_FILTER_NONE, label: t("leadsManagement.filters.noCtwaAd", "Bukan dari iklan") },
+              ...ctwaAdColumnFilter.options.map((o) => ({ key: o.id, value: o.id, label: o.name })),
+            ],
+            t("leadsManagement.table.filterCtwaAd", "Filter iklan"),
           )}
         </div>
       );
@@ -1432,6 +1469,31 @@ export default function LeadsTableNew({
                       {normalizeApiLeadSourceDisplay(lead.source)}
                     </Badge>
                   </TableCell>
+                  {showCtwaAdColumn ? (
+                    <TableCell className="min-w-0 max-w-[220px] text-xs text-gray-800">
+                      {(() => {
+                        const ad = getCtwaAdForLead?.(lead) ?? null;
+                        if (!ad) return <span className="text-muted-foreground">—</span>;
+                        const title = [ad.label, ad.adId ? `Ad ID ${ad.adId}` : null].filter(Boolean).join(" · ");
+                        return ad.sourceUrl ? (
+                          <a
+                            href={ad.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block truncate text-blue-700 hover:underline"
+                            title={title}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {ad.label}
+                          </a>
+                        ) : (
+                          <span className="block truncate" title={title}>
+                            {ad.label}
+                          </span>
+                        );
+                      })()}
+                    </TableCell>
+                  ) : null}
                   <TableCell className="min-w-0 max-w-[250px] text-xs text-gray-800">
                     {lead.utm_campaign?.trim() ? (
                       <span className="block truncate" title={lead.utm_campaign}>

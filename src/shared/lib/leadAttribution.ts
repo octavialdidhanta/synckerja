@@ -167,6 +167,7 @@ export const LEAD_ATTRIBUTION_SORT_COLUMNS = [
   "fu_priority",
   "status",
   "survey_rating",
+  "ctwa_ad",
 ] as const;
 
 export type LeadAttributionSortColumn = (typeof LEAD_ATTRIBUTION_SORT_COLUMNS)[number];
@@ -189,6 +190,8 @@ type SortableLeadRow = Record<string, unknown> & {
 export type LeadAttributionSortOptions = {
   /** Resolves latest survey star rating when row has no `latest_survey_rating` field. */
   getSurveyRating?: (row: SortableLeadRow) => number | null;
+  /** Nama iklan CTWA asal lead (kolom Iklan). */
+  getCtwaAdLabel?: (row: SortableLeadRow) => string | null;
 };
 
 function tieBreakIds(a: SortableLeadRow, b: SortableLeadRow): number {
@@ -242,6 +245,11 @@ function sortComparable(
         (row as { _latest_survey_rating?: number | null })._latest_survey_rating;
       if (raw == null || !Number.isFinite(Number(raw))) return null;
       return Number(raw);
+    }
+    case "ctwa_ad": {
+      const label = options?.getCtwaAdLabel?.(row);
+      const s = String(label ?? "").trim();
+      return s === "" ? null : s.toLowerCase();
     }
     case "ticket_id":
     case "client":
