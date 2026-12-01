@@ -23,6 +23,21 @@ describe("referensiPlay", () => {
     await expect(loadReferensiFolder("org-1")).resolves.toEqual({ root: "ready", files: ["baru.mp4"] });
   });
 
+  it("leaves out copies of a video that already has a reference document (Agent same_as)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/health")) return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        return new Response(
+          JSON.stringify({ files: ["referensi adichem1.mp4", "referensi adichem2.mp4", "baru.mp4"], same_as: { "referensi adichem2.mp4": "r1" } }),
+          { status: 200 },
+        );
+      }),
+    );
+    await expect(loadReferensiFolder("org-1")).resolves.toEqual({ root: "ready", files: ["referensi adichem1.mp4", "baru.mp4"] });
+  });
+
   it("reads no_root when the organization has no referensi folder yet", async () => {
     vi.stubGlobal(
       "fetch",
