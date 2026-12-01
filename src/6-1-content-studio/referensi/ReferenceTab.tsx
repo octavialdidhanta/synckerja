@@ -105,7 +105,13 @@ export function ReferenceTab({ headLeft }: Props) {
       );
     }
   };
-  const pending = useMemo(() => pendingReferences(files, refs, referenceJobs.data ?? []), [files, refs, referenceJobs.data]);
+  // Only once both the saved references and the Agent's jobs are in: before that every laptop file would briefly
+  // look "belum dianalisa" (refs still empty) or lose its "antre analisa" status.
+  const listReady = Boolean(data.data) && (referenceJobs.data !== undefined || Boolean(referenceJobs.error));
+  const pending = useMemo(
+    () => (listReady ? pendingReferences(files, refs, referenceJobs.data ?? []) : []),
+    [listReady, files, refs, referenceJobs.data],
+  );
   const allBeats = useMemo(() => refs.flatMap((r) => r.beats.map((x) => ({ r, x }))), [refs]);
   const allMg = useMemo(() => refs.flatMap((r) => r.mg.map((x) => ({ r, x }))), [refs]);
   const current = sel.kind === "ref" ? (refs.find((r) => r.id === sel.id) ?? null) : null;
@@ -288,11 +294,11 @@ export function ReferenceTab({ headLeft }: Props) {
             </div>
             <div className={"ref-pin" + (isOn({ kind: "mg" }) ? " on" : "")} onClick={() => setSel({ kind: "mg" })}>
               <b title="Bank Motion Graphic">★ Bank Motion Graphic</b>
-              <span className="ref-meta">{allMg.length} motion graphic dari semua referensi</span>
+              <span className="ref-meta">{data.data ? `${allMg.length} motion graphic dari semua referensi` : "memuat…"}</span>
             </div>
             <div className={"ref-pin" + (isOn({ kind: "bank" }) ? " on" : "")} onClick={() => setSel({ kind: "bank" })}>
               <b title="Bank Visual">★ Bank Visual</b>
-              <span className="ref-meta">{allBeats.length} visual dari semua referensi</span>
+              <span className="ref-meta">{data.data ? `${allBeats.length} visual dari semua referensi` : "memuat…"}</span>
             </div>
             <div className="ref-gap" aria-hidden />
             {data.isPending ? <div className="loading">Memuat…</div> : null}
