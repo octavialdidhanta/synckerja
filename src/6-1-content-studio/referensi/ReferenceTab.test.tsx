@@ -52,9 +52,11 @@ vi.mock("../library/useLibraryData", () => ({
 }));
 let referenceJobs: Array<{ file: string; status: string; error: string | null }> = [];
 let refsShown = [ref];
+let refsLoading = false;
 const reviewCalls: string[] = [];
 vi.mock("./useReferenceData", () => ({
-  useReferenceData: () => ({ data: { refs: refsShown, images: {} }, isPending: false, error: null }),
+  useReferenceData: () =>
+    refsLoading ? { data: undefined, isPending: true, error: null } : { data: { refs: refsShown, images: {} }, isPending: false, error: null },
   useReferenceJobs: () => ({ data: referenceJobs, isPending: false, error: null }),
   useReferenceReview: () => ({
     busy: null,
@@ -124,6 +126,7 @@ beforeEach(() => {
   referensiFiles = ["baru.MOV"];
   referenceJobs = [];
   refsShown = [ref];
+  refsLoading = false;
   reviewCalls.length = 0;
   playStatus = 200;
   vi.stubGlobal(
@@ -138,6 +141,25 @@ beforeEach(() => {
 });
 
 describe("ReferenceTab", () => {
+  it("does not flash laptop files as belum dianalisa while the saved references are still loading", async () => {
+    referensiFiles = ["ref_r4.mp4", "baru.MOV"];
+    refsLoading = true;
+    renderTab();
+    await waitFor(() => expect(screen.getAllByText("memuat…").length).toBe(2));
+    // give the Agent's file list time to arrive
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(screen.queryByText("ref_r4.mp4")).toBeNull();
+    expect(screen.queryByText("belum dianalisa")).toBeNull();
+
+    refsLoading = false;
+    cleanupAndRender();
+    expect(await screen.findByText("baru.MOV")).toBeTruthy();
+    expect(screen.queryByText("ref_r4.mp4")).toBeNull();
+    expect(screen.getAllByText("belum dianalisa")).toHaveLength(1);
+  });
+
   it("marks a draft reference and approves it", async () => {
     const draft = parseReference("r5", { judul: "Draft AI", file: "draft.mp4", status: "draft", file_hash: "a".repeat(64) });
     refsShown = [ref, draft];
