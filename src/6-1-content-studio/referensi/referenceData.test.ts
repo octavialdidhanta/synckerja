@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loopSeekTo } from "./ReferenceDetail";
-import { fmtT, motionKinds, parseReference, standardLine, unanalyzedFiles } from "./referenceData";
+import { fmtT, motionKinds, parseReference, standardLine, unanalyzedFiles, pendingReferences } from "./referenceData";
 
 const r4 = parseReference("r4", {
   judul: "Rocky's BBQ — \"Masa kehabisan mulu\"",
@@ -97,5 +97,26 @@ describe("loopSeekTo", () => {
     expect(loopSeekTo(2, [0, 5])).toBeNull();
     expect(loopSeekTo(5, null)).toBeNull();
     expect(loopSeekTo(5, [5, 5])).toBeNull();
+  });
+});
+
+describe("pendingReferences", () => {
+  const refs = [parseReference("r1", { judul: "A", file: "ref_a.mp4" })];
+  it("merges laptop files and reported files, skipping analysed and cancelled ones", () => {
+    const rows = pendingReferences(["baru.mp4", "REF_A.mp4", "catatan.txt"], refs, [
+      { file: "baru.mp4", status: "running", error: null },
+      { file: "server.mov", status: "queued", error: null },
+      { file: "batal.mp4", status: "cancelled", error: null },
+      { file: "ref_a.mp4", status: "queued", error: null },
+      { file: "gagal.mp4", status: "failed", error: "rusak" },
+    ]);
+    expect(rows).toEqual([
+      { file: "baru.mp4", status: "running", error: null },
+      { file: "server.mov", status: "queued", error: null },
+      { file: "gagal.mp4", status: "failed", error: "rusak" },
+    ]);
+  });
+  it("marks a laptop file nobody reported yet as new", () => {
+    expect(pendingReferences(["x.mp4"], [], [])).toEqual([{ file: "x.mp4", status: "new", error: null }]);
   });
 });

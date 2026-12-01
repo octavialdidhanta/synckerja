@@ -162,3 +162,51 @@ export function unanalyzedFiles(files: string[], refs: Reference[]): string[] {
   const known = new Set(refs.map((r) => r.file.toLowerCase()));
   return files.filter((f) => /\.(mp4|mov|m4v|webm)$/i.test(f) && !known.has(f.toLowerCase()));
 }
+
+/** A video the Agent reported from the referensi folder (agent_jobs kind reference_analysis). */
+export interface ReferenceJob {
+  file: string;
+  status: string;
+  error: string | null;
+}
+
+export type PendingStatus = "new" | "queued" | "running" | "failed";
+
+export interface PendingReference {
+  file: string;
+  status: PendingStatus;
+  error: string | null;
+}
+
+const PENDING_LABEL: Record<PendingStatus, string> = {
+  new: "belum dianalisa",
+  queued: "antre analisa",
+  running: "menganalisa",
+  failed: "gagal analisa",
+};
+
+export function pendingLabel(status: PendingStatus): string {
+  return PENDING_LABEL[status];
+}
+
+/**
+ * Videos without a reference document: the files the local Agent lists, plus the files the Agent already reported to
+ * Synckerja (so they still show when this laptop's Agent is not reachable), each with its analysis status.
+ */
+export function pendingReferences(files: string[], refs: Reference[], jobs: ReferenceJob[]): PendingReference[] {
+  const known = new Set(refs.map((r) => r.file.toLowerCase()));
+  const byFile = new Map<string, ReferenceJob>();
+  for (const j of jobs) if (j.status !== "cancelled") byFile.set(j.file.toLowerCase(), j);
+  const out = new Map<string, PendingReference>();
+  const add = (file: string) => {
+    const key = file.toLowerCase();
+    if (known.has(key) || out.has(key)) return;
+    const j = byFile.get(key);
+    const status: PendingStatus =
+      j?.status === "queued" || j?.status === "running" || j?.status === "failed" ? j.status : "new";
+    out.set(key, { file, status, error: status === "failed" ? (j?.error ?? null) : null });
+  };
+  for (const f of unanalyzedFiles(files, refs)) add(f);
+  for (const j of byFile.values()) if (j.status !== "done") add(j.file);
+  return [...out.values()];
+}

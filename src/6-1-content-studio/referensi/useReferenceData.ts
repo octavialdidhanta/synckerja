@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/shared/lib/supabaseClient";
 import { useOrgBootstrapPending } from "@/shared/auth/hooks/useOrgBootstrapPending";
 import { readAll, signCatalogMedia } from "../shared/catalogQuery";
-import { parseReference, type Reference } from "./referenceData";
+import { parseReference, type Reference, type ReferenceJob } from "./referenceData";
 
 export interface ReferenceData {
   refs: Reference[];
@@ -32,6 +32,30 @@ export function useReferenceData() {
       ]);
       const images = await signCatalogMedia(supabase, paths.filter((p): p is string => Boolean(p)));
       return { refs, images };
+    },
+  });
+}
+
+/** Videos the Agent reported from the referensi folder, with their analysis status. Refreshes every 30 s. */
+export function useReferenceJobs() {
+  const { organizationId } = useOrgBootstrapPending();
+  return useQuery<ReferenceJob[]>({
+    queryKey: ["content-studio", "reference-jobs", organizationId],
+    enabled: Boolean(organizationId),
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("agent_jobs")
+        .select("spec,status,error")
+        .eq("organization_id", organizationId as string)
+        .eq("kind", "reference_analysis")
+        .order("created_at", { ascending: true })
+        .limit(200);
+      if (error) throw error;
+      return (data ?? []).flatMap((row) => {
+        const spec = (row.spec ?? {}) as Record<string, unknown>;
+        return typeof spec.file === "string" ? [{ file: spec.file, status: String(row.status), error: row.error ?? null }] : [];
+      });
     },
   });
 }

@@ -13,8 +13,9 @@ import { useOrgBootstrapPending } from "@/shared/auth/hooks/useOrgBootstrapPendi
 import {
   fmtT,
   PERAN,
+  pendingLabel,
+  pendingReferences,
   standardLine,
-  unanalyzedFiles,
   type RefBeat,
   type RefMotion,
   type Reference,
@@ -23,7 +24,7 @@ import { loadReferensiFolder, referensiPlayUrl, referensiRootLabel, type Referen
 import { StyleBoxes } from "./StyleBoxes";
 import { formatToneBody, parseToneBody, withMeasuredSwatches, type Tone } from "./tone";
 import { sampleFrameColorsFromUrl } from "./toneSample";
-import { useReferenceData } from "./useReferenceData";
+import { useReferenceData, useReferenceJobs } from "./useReferenceData";
 import { useStyleData, useStyleSave } from "./useStyleData";
 import { MotionBank, RefDetail, RefVideo, type Jump } from "./ReferenceDetail";
 
@@ -83,7 +84,8 @@ export function ReferenceTab({ headLeft }: Props) {
     };
   }, [organizationId]);
 
-  const pending = useMemo(() => unanalyzedFiles(files, refs), [files, refs]);
+  const referenceJobs = useReferenceJobs();
+  const pending = useMemo(() => pendingReferences(files, refs, referenceJobs.data ?? []), [files, refs, referenceJobs.data]);
   const allBeats = useMemo(() => refs.flatMap((r) => r.beats.map((x) => ({ r, x }))), [refs]);
   const allMg = useMemo(() => refs.flatMap((r) => r.mg.map((x) => ({ r, x }))), [refs]);
   const current = sel.kind === "ref" ? (refs.find((r) => r.id === sel.id) ?? null) : null;
@@ -285,12 +287,14 @@ export function ReferenceTab({ headLeft }: Props) {
                 </span>
               </div>
             ))}
-            {pending.map((f) => (
-              <div key={f} className={"ref-row" + (isOn({ kind: "new", file: f }) ? " on" : "")} onClick={() => setSel({ kind: "new", file: f })}>
-                <span className="ref-title" title={f}>
-                  {f}
+            {pending.map((p) => (
+              <div key={p.file} className={"ref-row" + (isOn({ kind: "new", file: p.file }) ? " on" : "")} onClick={() => setSel({ kind: "new", file: p.file })}>
+                <span className="ref-title" title={p.file}>
+                  {p.file}
                 </span>
-                <span className="badge-new">belum dianalisa</span>
+                <span className="badge-new" title={p.error ?? undefined}>
+                  {pendingLabel(p.status)}
+                </span>
               </div>
             ))}
             <div className="hint2 ref-foot">

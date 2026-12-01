@@ -63,6 +63,17 @@ describe("catalog library read tools", () => {
     expect(listed.calls[0].fn).toBe("mcp_list_catalog_references");
     expect(list.total).toBe(4);
     expect(list.references[0].motion_count).toBe(3);
+    expect(list.pending).toEqual([]);
+    expect(list.pending_total).toBe(0);
+
+    const waiting = fakeAdmin({
+      total: 1,
+      references: [],
+      pending: [{ file: "adichem2.mp4", status: "queued", error: null, job_id: "j1", reported_at: "2026-12-01T06:00:00Z" }],
+    });
+    const withPending = await listCatalogReferences(waiting.admin, ctx);
+    expect(withPending.pending_total).toBe(1);
+    expect(withPending.pending[0]).toMatchObject({ file: "adichem2.mp4", status: "queued" });
 
     const opened = fakeAdmin({ id: "r4", judul: "Habis" });
     const result = await getCatalogReferenceResult(ctx as never, { id: "r4" }, (identity, id) =>
