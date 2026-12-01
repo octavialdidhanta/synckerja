@@ -9,6 +9,7 @@ import {
   parseHeartbeat,
   parseMediaDone,
   parseReferenceMediaDone,
+  parseReferenceFinish,
   parseReferenceRegister,
   parseStripDone,
   routePath,
@@ -70,6 +71,12 @@ import { AgentReleaseError, latestAgentRelease } from "../_shared/agentRelease.t
  *   POST /v1/jobs/<id>/late-upload-start  { file_name, size_bytes, missing? } → { late_claim, upload } (upload null + reason)
  *        missing: true records that the laptop lost the file; nothing is uploaded and the job is not listed again.
  *   POST /v1/jobs/<id>/late-upload-finish { late_claim, ok, version_no?, error?, final? }
+ *
+ * Reference analysis (scope "catalog"):
+ *   POST /v1/references/register              { files: [{ file, hash, size }] } → state per file (queued / analyzed / …)
+ *   POST /v1/references/jobs/claim            → { job: { id, claim_token, spec }, context: { organization, products, locations, claims } }
+ *   POST /v1/references/jobs/<id>/progress    { claim_token, progress, stage } → { continue }
+ *   POST /v1/references/jobs/<id>/finish      { claim_token, ok, document?, usage?, error?, final? } → saved as draft r<n>
  */
 
 const MCP_PUBLIC_URL = (Deno.env.get("MCP_PUBLIC_URL") ?? "https://mcp.synckerja.com").replace(/\/+$/, "");
@@ -527,6 +534,51 @@ Deno.serve(async (req) => {
         if (m.status === 500) console.error("agent_reference_register", error.message);
         return fail(m.status, m.code, m.status === 500 ? "Gagal simpan ke Synckerja." : m.code);
       }
+      return json({ ok: true, ...(data as Record<string, unknown>) });
+    }
+
+    // Reference analysis on the laptop (scope "catalog"): claim a queued reference_analysis job with the org's
+    // products, locations and approved claims; report progress; finish with the document (saved as draft) and usage.
+    const refJob = /^\/v1\/references\/jobs\/(claim|([0-9a-f-]{36})\/(progress|finish))$/i.exec(path);
+    if (req.method === "POST" && refJob) {
+      if (!ctx.scopes.includes("catalog")) return fail(403, "forbidden", "Token ini tidak punya akses katalog.");
+      let body: Record<string, unknown> = {};
+      try {
+        body = ((await req.json()) ?? {}) as Record<string, unknown>;
+      } catch {
+        body = {};
+      }
+      const rpcErr = (fn: string, message: string) => {
+        const m = mapRpcError(message);
+        if (m.status === 500) console.error(fn, message);
+        return fail(m.status, m.code, m.status === 500 ? "Gagal simpan ke Synckerja." : m.code);
+      };
+      if (refJob[1] === "claim") {
+        const device = req.headers.get("X-Agent-Device") ?? "";
+        if (!isUuid(device)) return fail(400, "invalid_input", "X-Agent-Device harus UUID.");
+        const { data, error } = await admin.rpc("agent_reference_job_claim", { p_token_id: ctx.tokenId, p_device_key: device });
+        if (error) return rpcErr("agent_reference_job_claim", error.message);
+        return json({ ok: true, ...(data as Record<string, unknown>) });
+      }
+      const jobId = refJob[2]!;
+      const claimToken = body.claim_token;
+      if (!isUuid(jobId) || !isUuid(claimToken)) return fail(400, "invalid_input", "job id dan claim_token harus UUID.");
+      if (refJob[3]!.toLowerCase() === "progress") {
+        const progress = typeof body.progress === "number" && Number.isFinite(body.progress) ? Math.round(body.progress) : null;
+        const { data, error } = await admin.rpc("agent_reference_job_progress", {
+          p_token_id: ctx.tokenId, p_job_id: jobId, p_claim_token: claimToken, p_progress: progress,
+          p_stage: typeof body.stage === "string" ? body.stage.slice(0, 80) : null,
+        });
+        if (error) return rpcErr("agent_reference_job_progress", error.message);
+        return json({ ok: true, ...(data as Record<string, unknown>) });
+      }
+      const finish = parseReferenceFinish(body);
+      if (!finish) return fail(400, "invalid_input", "ok wajib boolean; ok=true butuh document (objek).");
+      const { data, error } = await admin.rpc("agent_reference_job_finish", {
+        p_token_id: ctx.tokenId, p_job_id: jobId, p_claim_token: claimToken, p_ok: finish.ok,
+        p_document: finish.document, p_usage: finish.usage, p_error: finish.error, p_final: finish.final,
+      });
+      if (error) return rpcErr("agent_reference_job_finish", error.message);
       return json({ ok: true, ...(data as Record<string, unknown>) });
     }
 

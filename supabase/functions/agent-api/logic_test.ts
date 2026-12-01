@@ -8,6 +8,7 @@ import {
   parseHeartbeat,
   parseMediaDone,
   parseReferenceMediaDone,
+  parseReferenceFinish,
   parseReferenceRegister,
   parseStripDone,
   routePath,
@@ -125,4 +126,16 @@ Deno.test("parseReferenceRegister takes video names with a sha256 each", () => {
   assertEquals(parseReferenceRegister({ files: [{ file: " a.mp4", hash: h }] }), null);
   assertEquals(parseReferenceRegister({ files: Array.from({ length: 101 }, () => ({ file: "a.mp4", hash: h })) }), null);
   assertEquals(parseReferenceRegister({}), null);
+});
+
+Deno.test("parseReferenceFinish needs ok, and a document when ok", () => {
+  assertEquals(parseReferenceFinish({ ok: true, document: { judul: "x" }, usage: { cost_usd: 0.1 } }), {
+    ok: true, document: { judul: "x" }, usage: { cost_usd: 0.1 }, error: null, final: false,
+  });
+  assertEquals(parseReferenceFinish({ ok: true }), null);
+  assertEquals(parseReferenceFinish({ ok: true, document: [] }), null);
+  assertEquals(parseReferenceFinish({ ok: false, error: "kredit habis", final: true, document: { judul: "x" } }), {
+    ok: false, document: null, usage: null, error: "kredit habis", final: true,
+  });
+  assertEquals(parseReferenceFinish({}), null);
 });

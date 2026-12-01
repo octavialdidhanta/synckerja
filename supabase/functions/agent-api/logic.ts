@@ -226,3 +226,28 @@ export function parseReferenceRegister(body: unknown): ReferenceFileReport[] | n
   }
   return out;
 }
+
+export interface ReferenceFinish {
+  ok: boolean;
+  document: Record<string, unknown> | null;
+  usage: Record<string, unknown> | null;
+  error: string | null;
+  final: boolean;
+}
+
+/** POST /v1/references/jobs/<id>/finish: { ok, document?, usage?, error?, final? }. ok=true needs a document object. */
+export function parseReferenceFinish(body: unknown): ReferenceFinish | null {
+  if (!body || typeof body !== "object") return null;
+  const b = body as Record<string, unknown>;
+  if (typeof b.ok !== "boolean") return null;
+  const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+  const document = obj(b.document);
+  if (b.ok && !document) return null;
+  return {
+    ok: b.ok,
+    document: b.ok ? document : null,
+    usage: obj(b.usage),
+    error: typeof b.error === "string" ? b.error.slice(0, 2000) : null,
+    final: b.final === true,
+  };
+}
