@@ -51,6 +51,13 @@ describe("referenceData", () => {
     expect(r4.mg[2].jenis).toBe("Lainnya");
     expect(r4.tone).toBeNull();
     expect(parseReference("r9", {})).toMatchObject({ judul: "r9", beats: [], mg: [], vo: [], tone: null });
+    // Other organizations write the org-specific part as "untuk" instead of Sate Sultan's "sate".
+    const other = parseReference("r1", {
+      beats: [{ a: 0, b: 8, untuk: { ide: "Talent pegang botol di depan mobil" } }],
+      mg: [{ a: 0, b: 8, nama: "Hook", untuk: "Hook pertanyaan skeptis" }],
+    });
+    expect(other.beats[0].sate).toMatchObject({ ide: "Talent pegang botol di depan mobil", produk: "", action: "" });
+    expect(other.mg[0].sate).toBe("Hook pertanyaan skeptis");
     expect(
       parseReference("r4", {
         judul: "Ada tone",

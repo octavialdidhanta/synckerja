@@ -104,7 +104,7 @@ export function componentTaskDescription(refTitle: string, m: Pick<RefMotion, "j
     `Apa: ${m.deskripsi}`,
     `Animasi: ${m.animasi}`,
     m.cara ? `Cara bikin: ${m.cara}` : "",
-    m.sate ? `Buat Sate Sultan: ${m.sate}` : "",
+    m.sate ? `Buat brand ini: ${m.sate}` : "",
     `Selesai = komponen ada di Agent (render spec + AgentReel), versinya dicatat di AGENT_COMPONENTS, lalu status di Bank Motion Graphic jadi "Bisa dirender".`,
   ]
     .filter(Boolean)

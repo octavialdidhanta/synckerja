@@ -59,15 +59,19 @@ export function BeatCard({
         <div style={{ marginTop: 4 }}>{x.visual}</div>
         <div className="hint2 tight">Kenapa: {x.kenapa}</div>
         <div className="sa">
-          <b>Buat Sate Sultan:</b> {x.sate.ide}
-          <br />
-          <span className="hint2 inl">
-            {m ? m.nama : "tanpa produk"} · {l ? l.nama : ""} · {x.sate.area}
-          </span>
-          <details>
-            <summary>Action prompt (Flow)</summary>
-            <pre>{x.sate.action}</pre>
-          </details>
+          <b>Buat brand ini:</b> {x.sate.ide || "belum ada ide"}
+          {m || l || x.sate.area ? (
+            <>
+              <br />
+              <span className="hint2 inl">{[m ? m.nama : "tanpa produk", l?.nama, x.sate.area].filter(Boolean).join(" · ")}</span>
+            </>
+          ) : null}
+          {x.sate.action ? (
+            <details>
+              <summary>Action prompt (Flow)</summary>
+              <pre>{x.sate.action}</pre>
+            </details>
+          ) : null}
           {picking ? (
             <div className="pick">
               <span>Masukin ke job:</span>
@@ -166,12 +170,12 @@ export function MotionCard({
           </div>
         ) : null}
         <div className="sa" style={{ display: "flex", gap: 10 }}>
-          {sample ? <img className="smp" src={sample} alt="" onClick={() => window.open(sample, "_blank", "noopener")} title="Contoh versi Sate Sultan" /> : null}
+          {sample ? <img className="smp" src={sample} alt="" onClick={() => window.open(sample, "_blank", "noopener")} title="Contoh versi brand ini" /> : null}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <b>Buat Sate Sultan:</b> {x.sate}
+            <b>Buat brand ini:</b> {x.sate}
             <br />
             <span className="hint2 inl">
-              {sample ? "Gambar kiri = contoh versi Sate Sultan." : "Contoh gerak (demo Remotion) dibikin kalau lo tandain."}
+              {sample ? "Gambar kiri = contoh versi brand ini." : "Contoh gerak (demo Remotion) dibikin kalau lo tandain."}
             </span>
             <div style={{ marginTop: 6 }}>
               <button type="button" className="mini" onClick={onStandard}>

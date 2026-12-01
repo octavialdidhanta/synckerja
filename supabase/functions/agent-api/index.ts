@@ -8,6 +8,7 @@ import {
   parseFileKeys,
   parseHeartbeat,
   parseMediaDone,
+  parseReferenceMediaDone,
   parseStripDone,
   routePath,
   sha256Hex,
@@ -43,6 +44,10 @@ import { AgentReleaseError, latestAgentRelease } from "../_shared/agentRelease.t
  *   GET  /v1/footage/untagged      clips waiting for AI tags
  *   POST /v1/footage/tags          { asset_id, tags, shot_match? }   → saved as "perlu dicek"; shot_match
  *                                  { external_id, shot_id, confidence, reason } links the clip to an open shot
+ *
+ * Reference images (scope "catalog"): pictures a reference document names as "_thumbs/<file>.jpg" on the laptop.
+ *   POST /v1/references/media-todo { limit, skip? }               → references with images not in storage + upload URLs
+ *   POST /v1/references/media-done { external_id, files }         → write the storage paths of the uploaded files
  *
  * Inbox → bank (scope "catalog"), step 5: only after the video using the clip is final.
  *   GET  /v1/footage/movable       inbox clips whose content is final
@@ -499,6 +504,76 @@ Deno.serve(async (req) => {
       });
       if (!started.upload) return json({ ok: true, upload: null, reason: started.reason });
       return json({ ok: true, upload: started.upload });
+    }
+
+    // Reference images (scope "catalog"): pictures a reference document names on the laptop (_thumbs/<file>.jpg)
+    // but that are not in storage yet. The Agent uploads each file to its signed URL, then reports the file names.
+    if (req.method === "POST" && (path === "/v1/references/media-todo" || path === "/v1/references/media-done")) {
+      if (!ctx.scopes.includes("catalog")) return fail(403, "forbidden", "Token ini tidak punya akses katalog.");
+      let body: unknown;
+      try {
+        body = await req.json();
+      } catch {
+        body = {};
+      }
+      const refErr = (fn: string, message: string) => {
+        const m = mapRpcError(message);
+        if (m.status === 500) console.error(fn, message);
+        return fail(m.status, m.code, m.status === 500 ? "Gagal simpan ke Synckerja." : m.code);
+      };
+
+      if (path === "/v1/references/media-todo") {
+        const b = (body ?? {}) as Record<string, unknown>;
+        const limit = typeof b.limit === "number" && Number.isInteger(b.limit) ? b.limit : 3;
+        const skip = Array.isArray(b.skip)
+          ? b.skip.filter((s): s is string => typeof s === "string" && s.length > 0 && s.length <= 80).slice(0, 200)
+          : [];
+        const { data, error } = await admin.rpc("agent_reference_media_todo", {
+          p_token_id: ctx.tokenId,
+          p_limit: limit,
+          p_skip: skip,
+        });
+        if (error) return refErr("agent_reference_media_todo", error.message);
+        const t = data as {
+          remaining: number;
+          references: Array<{
+            external_id: string;
+            file: string | null;
+            items: Array<{ file: string; path: string }>;
+          }>;
+        };
+        const sign = async (objectPath: string) => {
+          const { data: s, error: e } = await admin.storage.from(BUCKET).createSignedUploadUrl(objectPath, { upsert: true });
+          if (e || !s) throw new Error(`sign ${objectPath}: ${e?.message ?? "no data"}`);
+          return s.signedUrl;
+        };
+        return json({
+          ok: true,
+          remaining: t.remaining,
+          max_bytes: 5 * 1024 * 1024,
+          references: await Promise.all(
+            t.references.map(async (r) => {
+              // One upload per file name: a sample can reuse a thumb.
+              const files = [...new Map(r.items.map((i) => [i.file, i.path])).entries()];
+              return {
+                external_id: r.external_id,
+                file: r.file,
+                images: await Promise.all(files.map(async ([file, p]) => ({ file, path: p, upload_url: await sign(p) }))),
+              };
+            }),
+          ),
+        });
+      }
+
+      const d = parseReferenceMediaDone(body);
+      if (!d) return fail(400, "invalid_input", "external_id dan files (array nama file) wajib.");
+      const { data, error } = await admin.rpc("agent_reference_media_done", {
+        p_token_id: ctx.tokenId,
+        p_external_id: d.externalId,
+        p_files: d.files,
+      });
+      if (error) return refErr("agent_reference_media_done", error.message);
+      return json({ ok: true, ...(data as Record<string, unknown>) });
     }
 
     if (req.method === "POST" && path.startsWith("/v1/footage/")) {
