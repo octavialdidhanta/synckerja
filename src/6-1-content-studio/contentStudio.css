@@ -332,6 +332,8 @@
 .ck .ref .badge-new{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:9px;background:var(--new);color:var(--on-media);font-weight:400}
 .ck .ref .spin{display:inline-block;width:9px;height:9px;margin-right:5px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:ck-ref-spin .8s linear infinite}
 @keyframes ck-ref-spin{to{transform:rotate(360deg)}}
+.ck .ref .ref-claims{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line,#e5e5e5);border-left:3px solid #d97706;border-radius:8px;background:var(--card,#fff)}
+.ck .ref .ref-claims .linkish{background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
 @media (prefers-reduced-motion:reduce){.ck .ref .spin{animation-duration:2.4s}}
 /* Video preview fills remaining viewport under app header + studio head + title. */
 .ck .ref .refw{display:flex;gap:16px;align-items:stretch;flex-wrap:nowrap;margin-top:10px;min-height:calc(100dvh - 230px);height:calc(100dvh - 230px)}

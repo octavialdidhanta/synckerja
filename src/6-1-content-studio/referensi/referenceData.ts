@@ -61,6 +61,46 @@ export interface Reference {
   status: ReferenceStatus;
   /** document.file_hash is set: the Agent reported this video, so it can be analysed again. */
   canReanalyze: boolean;
+  /** Claims said or shown in the video that are not on the organization's approved list (AI analysis). */
+  klaim: RefClaim[];
+  /** Other notes from the analysis (document.catatan without the claim lines). */
+  catatan: string[];
+}
+
+export interface RefClaim {
+  detik: number;
+  teks: string;
+  alasan: string;
+}
+
+const CLAIM_LINE = /^Klaim perlu dicek \(([\d.,]+) dtk\):\s*"(.+)"\s*[—–-]\s*(.*)$/;
+
+/**
+ * Claims from document.klaim_perlu_cek, or from the "Klaim perlu dicek (12 dtk): "…" — alasan." lines the Agent
+ * writes in catatan (Agent 0.1.42+). The remaining catatan lines are the notes.
+ */
+export function parseClaimsAndNotes(doc: Record<string, unknown>): { klaim: RefClaim[]; catatan: string[] } {
+  const klaim: RefClaim[] = [];
+  const catatan: string[] = [];
+  const tidy = (x: string) => x.trim().replace(/\.+$/, "");
+  for (const line of (typeof doc.catatan === "string" ? doc.catatan : "").split(/\n+/)) {
+    const t = line.trim();
+    if (!t) continue;
+    const m = CLAIM_LINE.exec(t);
+    if (m) klaim.push({ detik: Number(m[1]!.replace(",", ".")) || 0, teks: m[2]!.trim(), alasan: tidy(m[3]!) });
+    else catatan.push(t);
+  }
+  if (Array.isArray(doc.klaim_perlu_cek)) {
+    for (const k of doc.klaim_perlu_cek) {
+      if (!k || typeof k !== "object") continue;
+      const o = k as Record<string, unknown>;
+      const teks = typeof o.teks === "string" ? o.teks.trim() : "";
+      if (teks && !klaim.some((x) => x.teks === teks)) {
+        klaim.push({ detik: Number(o.detik) || 0, teks, alasan: typeof o.alasan === "string" ? tidy(o.alasan) : "" });
+      }
+    }
+  }
+  return { klaim: klaim.sort((a, b) => a.detik - b.detik), catatan };
 }
 
 export type ReferenceStatus = "draft" | "approved";
@@ -143,6 +183,7 @@ export function parseReference(externalId: string, doc: Doc): Reference {
     tone: parseToneDocument(doc.tone, externalId),
     status: doc.status === "draft" ? "draft" : "approved",
     canReanalyze: typeof doc.file_hash === "string" && /^[0-9a-f]{64}$/.test(doc.file_hash),
+    ...parseClaimsAndNotes(doc),
   };
 }
 
