@@ -341,6 +341,9 @@
 .ck .ref .ref-relink-ask{display:inline-flex;align-items:baseline;gap:10px;color:var(--mut)}
 .ck .ref .ref-claims{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line,#e5e5e5);border-left:3px solid #d97706;border-radius:8px;background:var(--card,#fff)}
 .ck .ref .ref-claims .linkish{background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.ck .ref .ref-claims li.ref-claim{display:grid;grid-template-columns:3.2em minmax(0,1fr);column-gap:6px;align-items:baseline}
+.ck .ref .ref-claims li.ref-claim .rt{margin-right:0;text-align:left;line-height:inherit}
+.ck .ref .ref-claims .ref-claim-text{min-width:0}
 @media (prefers-reduced-motion:reduce){.ck .ref .spin{animation-duration:2.4s}}
 /* Video preview fills remaining viewport under app header + studio head + title. */
 .ck .ref .refw{display:flex;gap:16px;align-items:stretch;flex-wrap:nowrap;margin-top:10px;min-height:calc(100dvh - 230px);height:calc(100dvh - 230px)}

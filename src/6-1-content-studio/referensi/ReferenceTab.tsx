@@ -486,12 +486,14 @@ export function ClaimBox({ r, onSeek }: { r: Reference; onSeek: (t: number) => v
           <div className="gt">Klaim perlu dicek ({r.klaim.length})</div>
           <ul className="rl">
             {r.klaim.map((k, i) => (
-              <li key={i}>
+              <li key={i} className="ref-claim">
                 <button type="button" className="rt linkish" onClick={() => onSeek(k.detik)} title="Putar bagian ini">
                   {fmtT(k.detik)}
-                </button>{" "}
-                <b>"{k.teks}"</b>
-                {k.alasan ? <span className="hint2 inl"> — {k.alasan}</span> : null}
+                </button>
+                <span className="ref-claim-text">
+                  <b>"{k.teks}"</b>
+                  {k.alasan ? <span className="hint2 inl"> — {k.alasan}</span> : null}
+                </span>
               </li>
             ))}
           </ul>
