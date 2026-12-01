@@ -172,11 +172,12 @@ describe("ReferenceTab", () => {
     await waitFor(() => expect(reviewCalls).toEqual(["approve:r5", "reanalyze:r5"]));
   });
 
-  it("only offers Analisa ulang for videos the Agent reported, and not while one is running", async () => {
+  it("hides the bar of approved references, and shows it while one is analysed again", async () => {
     renderTab();
     fireEvent.click(await screen.findByText("Rocky's BBQ — Masa kehabisan"));
-    expect(screen.getByText("Disetujui.")).toBeTruthy();
-    expect((screen.getByText("Analisa ulang") as HTMLButtonElement).disabled).toBe(true);
+    // approved: no review bar at all
+    expect(screen.queryByText("Disetujui.")).toBeNull();
+    expect(screen.queryByText("Analisa ulang")).toBeNull();
 
     const reported = parseReference("r6", { judul: "Dilaporkan", file: "lapor.mp4", file_hash: "b".repeat(64) });
     refsShown = [reported];
