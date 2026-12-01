@@ -7,6 +7,7 @@ import {
   parseFileKeys,
   parseHeartbeat,
   parseMediaDone,
+  parseReferenceMediaDone,
   parseStripDone,
   routePath,
   sha256Hex,
@@ -94,4 +95,17 @@ Deno.test("parseStripDone keeps valid strips and failures, refuses bad layouts",
   assertEquals(parseStripDone({ asset_id: DEVICE, done: [{ scene_id: DEVICE, fps: 0, frames: 12, cols: 6 }] }), null);
   assertEquals(parseStripDone({ asset_id: DEVICE, done: [{ scene_id: DEVICE, fps: 2, frames: 1.5, cols: 6 }] }), null);
   assertEquals(parseStripDone({ asset_id: "x" }), null);
+});
+
+Deno.test("parseReferenceMediaDone takes plain jpg names of one reference", () => {
+  assertEquals(parseReferenceMediaDone({ external_id: "r1", files: ["refb_r1_00.jpg", "ref_r1.jpg", "ref_r1.jpg"] }), {
+    externalId: "r1",
+    files: ["refb_r1_00.jpg", "ref_r1.jpg"],
+  });
+  assertEquals(parseReferenceMediaDone({ external_id: "r1", files: [] })?.files, []);
+  assertEquals(parseReferenceMediaDone({ external_id: "R1", files: [] }), null);
+  assertEquals(parseReferenceMediaDone({ external_id: "r1", files: ["../x.jpg"] }), null);
+  assertEquals(parseReferenceMediaDone({ external_id: "r1", files: ["sub/x.jpg"] }), null);
+  assertEquals(parseReferenceMediaDone({ external_id: "r1", files: ["x.png"] }), null);
+  assertEquals(parseReferenceMediaDone({ external_id: "r1" }), null);
 });

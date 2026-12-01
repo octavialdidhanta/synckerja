@@ -185,3 +185,16 @@ export function parseMediaDone(body: unknown): { assetId: string; preview: boole
   if (b.preview !== undefined && typeof b.preview !== "boolean") return null;
   return { assetId: b.asset_id, preview: b.preview === true, sceneIds: sceneIds as string[] };
 }
+
+const REFERENCE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const REFERENCE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(jpg|jpeg)$/;
+
+/** POST /v1/references/media-done body: the reference and the image file names that were uploaded. */
+export function parseReferenceMediaDone(body: unknown): { externalId: string; files: string[] } | null {
+  if (!body || typeof body !== "object") return null;
+  const b = body as Record<string, unknown>;
+  if (typeof b.external_id !== "string" || b.external_id.length > 80 || !REFERENCE_ID.test(b.external_id)) return null;
+  if (!Array.isArray(b.files) || b.files.length > 200) return null;
+  if (!b.files.every((f) => typeof f === "string" && REFERENCE_FILE.test(f) && !f.includes(".."))) return null;
+  return { externalId: b.external_id, files: [...new Set(b.files as string[])] };
+}

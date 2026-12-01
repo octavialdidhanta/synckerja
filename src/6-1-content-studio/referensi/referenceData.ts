@@ -99,7 +99,9 @@ export function parseReference(externalId: string, doc: Doc): Reference {
     kenapa: strings(doc.kenapa),
     editing: strings(doc.editing),
     beats: list(doc.beats).map((x, index) => {
-      const s = (x.sate && typeof x.sate === "object" ? x.sate : {}) as Doc;
+      // "untuk" = how this beat fits the active organization; older Sate Sultan documents call it "sate".
+      const own = x.untuk ?? x.sate;
+      const s = (own && typeof own === "object" ? own : {}) as Doc;
       return {
         index,
         a: num(x.a),
@@ -124,7 +126,7 @@ export function parseReference(externalId: string, doc: Doc): Reference {
         deskripsi: str(x.deskripsi),
         animasi: str(x.animasi),
         kenapa: str(x.kenapa),
-        sate: str(x.sate),
+        sate: str(x.untuk) || str(x.sate),
         cara: str(x.cara_bikin) || str(x.cara),
         komponen: str(x.komponen),
         font: f ? { asli: str(f.asli), mirip: strings(f.mirip), warna: strings(f.warna), catatan: str(f.catatan) } : null,
