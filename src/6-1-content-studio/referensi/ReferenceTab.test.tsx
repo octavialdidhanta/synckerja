@@ -184,7 +184,8 @@ describe("ReferenceTab", () => {
     refsShown = [draft];
     renderTab();
     fireEvent.click(await screen.findByText("Porkhouse"));
-    expect(screen.getByText("Klaim perlu dicek (1)")).toBeTruthy();
+    // in the column next to the video, above Struktur
+    expect(screen.getByText("Klaim perlu dicek (1)").closest(".rcol")).toBeTruthy();
     expect(screen.getByText('"Kulit crispy tanpa cuka"')).toBeTruthy();
     expect(screen.getByText("Pakai gaya hook-nya saja.")).toBeTruthy();
     fireEvent.click(screen.getByTitle("Putar bagian ini"));
