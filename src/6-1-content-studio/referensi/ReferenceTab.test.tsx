@@ -50,8 +50,10 @@ const styleSaves: Array<{ key: string; body: string }> = [];
 vi.mock("../library/useLibraryData", () => ({
   useLibraryData: () => ({ data: { menus, locations, photos: {} }, isPending: false, error: null }),
 }));
+let referenceJobs: Array<{ file: string; status: string; error: string | null }> = [];
 vi.mock("./useReferenceData", () => ({
   useReferenceData: () => ({ data: { refs: [ref], images: {} }, isPending: false, error: null }),
+  useReferenceJobs: () => ({ data: referenceJobs, isPending: false, error: null }),
 }));
 vi.mock("../shots/useShotData", () => ({
   useShotData: () => ({ data: { fields: {}, jobs, stored: {} }, isPending: false, error: null }),
@@ -108,6 +110,7 @@ beforeEach(() => {
   jobs = [parseShotJob("hari-6", jobsDoc)];
   styleSaves.length = 0;
   referensiFiles = ["baru.MOV"];
+  referenceJobs = [];
   playStatus = 200;
   vi.stubGlobal(
     "fetch",
@@ -121,6 +124,20 @@ beforeEach(() => {
 });
 
 describe("ReferenceTab", () => {
+  it("shows the analysis status of videos the Agent reported, even ones this laptop does not list", async () => {
+    referenceJobs = [
+      { file: "baru.MOV", status: "queued", error: null },
+      { file: "lain.mp4", status: "failed", error: "durasi lebih dari 90 dtk" },
+      { file: "ref_r4.mp4", status: "queued", error: null },
+    ];
+    renderTab();
+    expect(await screen.findByText("baru.MOV")).toBeTruthy();
+    expect(screen.getByText("antre analisa")).toBeTruthy();
+    expect(screen.getByText("lain.mp4")).toBeTruthy();
+    expect(screen.getByText("gagal analisa").getAttribute("title")).toBe("durasi lebih dari 90 dtk");
+    expect(screen.queryByText("belum dianalisa")).toBeNull();
+  });
+
   it("plays a reference from the agent and lists a video that is not analysed yet", async () => {
     renderTab();
     expect(await screen.findByText("baru.MOV")).toBeTruthy();

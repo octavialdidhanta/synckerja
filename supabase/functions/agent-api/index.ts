@@ -9,6 +9,7 @@ import {
   parseHeartbeat,
   parseMediaDone,
   parseReferenceMediaDone,
+  parseReferenceRegister,
   parseStripDone,
   routePath,
   sha256Hex,
@@ -508,6 +509,27 @@ Deno.serve(async (req) => {
 
     // Reference images (scope "catalog"): pictures a reference document names on the laptop (_thumbs/<file>.jpg)
     // but that are not in storage yet. The Agent uploads each file to its signed URL, then reports the file names.
+    // New reference videos (scope "catalog"): the Agent reports each video in the referensi folder with its sha256.
+    // A new file content becomes one queued reference_analysis job; the answer gives each file's state.
+    if (req.method === "POST" && path === "/v1/references/register") {
+      if (!ctx.scopes.includes("catalog")) return fail(403, "forbidden", "Token ini tidak punya akses katalog.");
+      let body: unknown;
+      try {
+        body = await req.json();
+      } catch {
+        return fail(400, "invalid_json", "Body harus JSON.");
+      }
+      const files = parseReferenceRegister(body);
+      if (!files) return fail(400, "invalid_input", "files wajib: maks 100, tiap item { file: nama video, hash: sha256 }.");
+      const { data, error } = await admin.rpc("agent_reference_register", { p_token_id: ctx.tokenId, p_files: files });
+      if (error) {
+        const m = mapRpcError(error.message);
+        if (m.status === 500) console.error("agent_reference_register", error.message);
+        return fail(m.status, m.code, m.status === 500 ? "Gagal simpan ke Synckerja." : m.code);
+      }
+      return json({ ok: true, ...(data as Record<string, unknown>) });
+    }
+
     if (req.method === "POST" && (path === "/v1/references/media-todo" || path === "/v1/references/media-done")) {
       if (!ctx.scopes.includes("catalog")) return fail(403, "forbidden", "Token ini tidak punya akses katalog.");
       let body: unknown;

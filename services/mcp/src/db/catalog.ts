@@ -477,9 +477,21 @@ export type CatalogReferenceSummary = {
   motion_count: number;
 };
 
+/** A video the Agent reported from the referensi folder that has no reference document yet. */
+export type CatalogReferencePending = {
+  file: string;
+  /** queued, running, done or failed (the analysis job) */
+  status: string;
+  error: string | null;
+  job_id: string;
+  reported_at: string;
+};
+
 export type CatalogReferenceList = {
   total: number;
   references: CatalogReferenceSummary[];
+  pending_total: number;
+  pending: CatalogReferencePending[];
 };
 
 export type CatalogShotJobSummary = {
@@ -505,9 +517,12 @@ export async function getCatalogPrompts(admin: SupabaseClient, ctx: Session): Pr
 
 export async function listCatalogReferences(admin: SupabaseClient, ctx: Session): Promise<CatalogReferenceList> {
   const row = await callJson<CatalogReferenceList>(admin, "mcp_list_catalog_references", sessionArgs(ctx));
+  const pending = Array.isArray(row.pending) ? row.pending : [];
   return {
     total: Number(row.total ?? 0),
     references: Array.isArray(row.references) ? row.references : [],
+    pending_total: pending.length,
+    pending,
   };
 }
 

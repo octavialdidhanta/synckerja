@@ -198,3 +198,31 @@ export function parseReferenceMediaDone(body: unknown): { externalId: string; fi
   if (!b.files.every((f) => typeof f === "string" && REFERENCE_FILE.test(f) && !f.includes(".."))) return null;
   return { externalId: b.external_id, files: [...new Set(b.files as string[])] };
 }
+
+export interface ReferenceFileReport {
+  file: string;
+  hash: string;
+  size: number | null;
+}
+
+const REFERENCE_VIDEO = /^[^/\\]{1,200}\.(mp4|mov|m4v|webm|mkv)$/i;
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/** POST /v1/references/register: videos in the referensi folder, each with its sha256 (at most 100). */
+export function parseReferenceRegister(body: unknown): ReferenceFileReport[] | null {
+  if (!body || typeof body !== "object") return null;
+  const files = (body as Record<string, unknown>).files;
+  if (!Array.isArray(files) || files.length > 100) return null;
+  const out: ReferenceFileReport[] = [];
+  for (const f of files) {
+    if (!f || typeof f !== "object") return null;
+    const r = f as Record<string, unknown>;
+    if (typeof r.file !== "string" || r.file.trim() !== r.file || !REFERENCE_VIDEO.test(r.file) || r.file.includes("..")) {
+      return null;
+    }
+    if (typeof r.hash !== "string" || !SHA256_HEX.test(r.hash)) return null;
+    const size = typeof r.size === "number" && Number.isInteger(r.size) && r.size >= 0 ? r.size : null;
+    out.push({ file: r.file, hash: r.hash, size });
+  }
+  return out;
+}

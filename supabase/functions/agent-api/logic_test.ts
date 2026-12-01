@@ -8,6 +8,7 @@ import {
   parseHeartbeat,
   parseMediaDone,
   parseReferenceMediaDone,
+  parseReferenceRegister,
   parseStripDone,
   routePath,
   sha256Hex,
@@ -108,4 +109,20 @@ Deno.test("parseReferenceMediaDone takes plain jpg names of one reference", () =
   assertEquals(parseReferenceMediaDone({ external_id: "r1", files: ["sub/x.jpg"] }), null);
   assertEquals(parseReferenceMediaDone({ external_id: "r1", files: ["x.png"] }), null);
   assertEquals(parseReferenceMediaDone({ external_id: "r1" }), null);
+});
+
+Deno.test("parseReferenceRegister takes video names with a sha256 each", () => {
+  const h = "a".repeat(64);
+  assertEquals(parseReferenceRegister({ files: [{ file: "referensi adichem1.mp4", hash: h, size: 123 }] }), [
+    { file: "referensi adichem1.mp4", hash: h, size: 123 },
+  ]);
+  assertEquals(parseReferenceRegister({ files: [{ file: "a.MOV", hash: h }] }), [{ file: "a.MOV", hash: h, size: null }]);
+  assertEquals(parseReferenceRegister({ files: [] }), []);
+  assertEquals(parseReferenceRegister({ files: [{ file: "../a.mp4", hash: h }] }), null);
+  assertEquals(parseReferenceRegister({ files: [{ file: "sub/a.mp4", hash: h }] }), null);
+  assertEquals(parseReferenceRegister({ files: [{ file: "a.jpg", hash: h }] }), null);
+  assertEquals(parseReferenceRegister({ files: [{ file: "a.mp4", hash: "A".repeat(64) }] }), null);
+  assertEquals(parseReferenceRegister({ files: [{ file: " a.mp4", hash: h }] }), null);
+  assertEquals(parseReferenceRegister({ files: Array.from({ length: 101 }, () => ({ file: "a.mp4", hash: h })) }), null);
+  assertEquals(parseReferenceRegister({}), null);
 });
