@@ -475,6 +475,8 @@ export type CatalogReferenceSummary = {
   has_voice: boolean;
   beat_count: number;
   motion_count: number;
+  /** draft (AI result, not approved yet) or approved */
+  status?: "draft" | "approved";
 };
 
 /** A video the Agent reported from the referensi folder that has no reference document yet. */

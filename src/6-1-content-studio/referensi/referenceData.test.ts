@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loopSeekTo } from "./ReferenceDetail";
-import { fmtT, motionKinds, parseReference, standardLine, unanalyzedFiles, pendingReferences } from "./referenceData";
+import { fmtT, motionKinds, parseReference, standardLine, unanalyzedFiles, pendingReferences, reanalysisState } from "./referenceData";
 
 const r4 = parseReference("r4", {
   judul: "Rocky's BBQ — \"Masa kehabisan mulu\"",
@@ -118,5 +118,30 @@ describe("pendingReferences", () => {
   });
   it("marks a laptop file nobody reported yet as new", () => {
     expect(pendingReferences(["x.mp4"], [], [])).toEqual([{ file: "x.mp4", status: "new", error: null }]);
+  });
+});
+
+describe("review status", () => {
+  it("reads draft, treats older documents as approved, and needs a sha256 to analyse again", () => {
+    const parse = parseReference;
+    expect(parse("r1", { judul: "x", status: "draft" }).status).toBe("draft");
+    expect(parse("r1", { judul: "x" }).status).toBe("approved");
+    expect(parse("r1", { judul: "x", status: "aneh" }).status).toBe("approved");
+    expect(parse("r1", { judul: "x" }).canReanalyze).toBe(false);
+    expect(parse("r1", { judul: "x", file_hash: "nope" }).canReanalyze).toBe(false);
+    expect(parse("r1", { judul: "x", file_hash: "c".repeat(64) }).canReanalyze).toBe(true);
+  });
+
+  it("finds a new analysis of a document's file", () => {
+    const parse = parseReference;
+    const r = parse("r1", { judul: "x", file: "A.mp4" });
+    expect(reanalysisState(r, [])).toBeNull();
+    expect(reanalysisState(r, [{ file: "a.mp4", status: "done", error: null }])).toBeNull();
+    expect(reanalysisState(r, [{ file: "a.mp4", status: "queued", error: null }])).toEqual({ label: "antre analisa ulang", busy: true, error: null });
+    expect(reanalysisState(r, [{ file: "a.mp4", status: "failed", error: "kredit habis" }])).toEqual({
+      label: "analisa ulang gagal",
+      busy: false,
+      error: "kredit habis",
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildLocations, buildMenus } from "../library/libraryData";
 import { parseShotJob } from "../shots/shotData";
@@ -51,9 +51,16 @@ vi.mock("../library/useLibraryData", () => ({
   useLibraryData: () => ({ data: { menus, locations, photos: {} }, isPending: false, error: null }),
 }));
 let referenceJobs: Array<{ file: string; status: string; error: string | null }> = [];
+let refsShown = [ref];
+const reviewCalls: string[] = [];
 vi.mock("./useReferenceData", () => ({
-  useReferenceData: () => ({ data: { refs: [ref], images: {} }, isPending: false, error: null }),
+  useReferenceData: () => ({ data: { refs: refsShown, images: {} }, isPending: false, error: null }),
   useReferenceJobs: () => ({ data: referenceJobs, isPending: false, error: null }),
+  useReferenceReview: () => ({
+    busy: null,
+    approve: async (id: string) => void reviewCalls.push("approve:" + id),
+    reanalyze: async (id: string) => void reviewCalls.push("reanalyze:" + id),
+  }),
 }));
 vi.mock("../shots/useShotData", () => ({
   useShotData: () => ({ data: { fields: {}, jobs, stored: {} }, isPending: false, error: null }),
@@ -105,12 +112,19 @@ const renderTab = () =>
     </div>,
   );
 
+const cleanupAndRender = () => {
+  cleanup();
+  return renderTab();
+};
+
 beforeEach(() => {
   jobsDoc = { judul: "Hari 6", shots: [{ id: "P01", judul: "Hook" }] };
   jobs = [parseShotJob("hari-6", jobsDoc)];
   styleSaves.length = 0;
   referensiFiles = ["baru.MOV"];
   referenceJobs = [];
+  refsShown = [ref];
+  reviewCalls.length = 0;
   playStatus = 200;
   vi.stubGlobal(
     "fetch",
@@ -124,6 +138,33 @@ beforeEach(() => {
 });
 
 describe("ReferenceTab", () => {
+  it("marks a draft reference and approves it", async () => {
+    const draft = parseReference("r5", { judul: "Draft AI", file: "draft.mp4", status: "draft", file_hash: "a".repeat(64) });
+    refsShown = [ref, draft];
+    renderTab();
+    expect(await screen.findByText("draft")).toBeTruthy();
+    fireEvent.click(screen.getByText("Draft AI"));
+    fireEvent.click(screen.getByText("Setujui"));
+    await waitFor(() => expect(reviewCalls).toEqual(["approve:r5"]));
+    fireEvent.click(screen.getByText("Analisa ulang"));
+    await waitFor(() => expect(reviewCalls).toEqual(["approve:r5", "reanalyze:r5"]));
+  });
+
+  it("only offers Analisa ulang for videos the Agent reported, and not while one is running", async () => {
+    renderTab();
+    fireEvent.click(await screen.findByText("Rocky's BBQ — Masa kehabisan"));
+    expect(screen.getByText("Disetujui.")).toBeTruthy();
+    expect((screen.getByText("Analisa ulang") as HTMLButtonElement).disabled).toBe(true);
+
+    const reported = parseReference("r6", { judul: "Dilaporkan", file: "lapor.mp4", file_hash: "b".repeat(64) });
+    refsShown = [reported];
+    referenceJobs = [{ file: "lapor.mp4", status: "running", error: null }];
+    cleanupAndRender();
+    fireEvent.click(await screen.findByText("Dilaporkan"));
+    expect(screen.getByText("menganalisa ulang")).toBeTruthy();
+    expect((screen.getByText("Analisa ulang") as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("shows the analysis status of videos the Agent reported, even ones this laptop does not list", async () => {
     referenceJobs = [
       { file: "baru.MOV", status: "queued", error: null },

@@ -15,6 +15,7 @@ import {
   PERAN,
   pendingLabel,
   pendingReferences,
+  reanalysisState,
   standardLine,
   type RefBeat,
   type RefMotion,
@@ -24,7 +25,7 @@ import { loadReferensiFolder, referensiPlayUrl, referensiRootLabel, type Referen
 import { StyleBoxes } from "./StyleBoxes";
 import { formatToneBody, parseToneBody, withMeasuredSwatches, type Tone } from "./tone";
 import { sampleFrameColorsFromUrl } from "./toneSample";
-import { useReferenceData, useReferenceJobs } from "./useReferenceData";
+import { useReferenceData, useReferenceJobs, useReferenceReview } from "./useReferenceData";
 import { useStyleData, useStyleSave } from "./useStyleData";
 import { MotionBank, RefDetail, RefVideo, type Jump } from "./ReferenceDetail";
 
@@ -85,6 +86,25 @@ export function ReferenceTab({ headLeft }: Props) {
   }, [organizationId]);
 
   const referenceJobs = useReferenceJobs();
+  const review = useReferenceReview();
+  const reviewAction = async (kind: "approve" | "reanalyze", r: Reference) => {
+    try {
+      if (kind === "approve") {
+        await review.approve(r.id);
+        flash("Referensi disetujui.");
+      } else {
+        await review.reanalyze(r.id);
+        flash("Masuk antrean analisa ulang. Hasil lama tetap dipakai sampai yang baru jadi.");
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      flash(
+        msg.includes("not_reported")
+          ? "Video ini belum dilaporkan Synckerja Agent. Pastikan file-nya ada di folder referensi."
+          : "Gagal menyimpan. Cek koneksi, lalu coba lagi.",
+      );
+    }
+  };
   const pending = useMemo(() => pendingReferences(files, refs, referenceJobs.data ?? []), [files, refs, referenceJobs.data]);
   const allBeats = useMemo(() => refs.flatMap((r) => r.beats.map((x) => ({ r, x }))), [refs]);
   const allMg = useMemo(() => refs.flatMap((r) => r.mg.map((x) => ({ r, x }))), [refs]);
@@ -285,6 +305,11 @@ export function ReferenceTab({ headLeft }: Props) {
                 <span className="ref-meta">
                   {fmtT(r.durasi)} · {r.adaVo ? "ada VO" : "tanpa VO"} · {r.bahasa}
                 </span>
+                {r.status === "draft" ? (
+                  <span className="badge-new" title="Hasil analisa AI, belum dicek">
+                    draft
+                  </span>
+                ) : null}
               </div>
             ))}
             {pending.map((p) => (
@@ -342,6 +367,13 @@ export function ReferenceTab({ headLeft }: Props) {
               <div className="sub">
                 {current.kreator} · {fmtT(current.durasi)} · {current.adaVo ? "ada VO" : "tanpa VO"}
               </div>
+              <ReviewBar
+                r={current}
+                reanalysis={reanalysisState(current, referenceJobs.data ?? [])}
+                busy={review.busy === current.id}
+                onApprove={() => void reviewAction("approve", current)}
+                onReanalyze={() => void reviewAction("reanalyze", current)}
+              />
               <RefDetail
                 r={current}
                 organizationId={organizationId ?? null}
@@ -362,5 +394,49 @@ export function ReferenceTab({ headLeft }: Props) {
         </div>
       </div>
     </>
+  );
+}
+
+/** Draft / approved state of one reference and the "Analisa ulang" button. */
+export function ReviewBar({
+  r,
+  reanalysis,
+  busy,
+  onApprove,
+  onReanalyze,
+}: {
+  r: Reference;
+  reanalysis: { label: string; busy: boolean; error: string | null } | null;
+  busy: boolean;
+  onApprove: () => void;
+  onReanalyze: () => void;
+}) {
+  return (
+    <div className="note ref-review">
+      {r.status === "draft" ? (
+        <>
+          <b>Draft</b>: hasil analisa AI, belum dicek. Cek struktur, VO, dan klaimnya dulu.{" "}
+          <button type="button" className="pb" disabled={busy} onClick={onApprove}>
+            Setujui
+          </button>
+        </>
+      ) : (
+        <>Disetujui.</>
+      )}{" "}
+      {reanalysis ? (
+        <span className="badge-new" title={reanalysis.error ?? undefined}>
+          {reanalysis.label}
+        </span>
+      ) : null}{" "}
+      <button
+        type="button"
+        className="mini"
+        disabled={busy || !r.canReanalyze || Boolean(reanalysis?.busy)}
+        title={r.canReanalyze ? "Analisa video ini lagi dari awal" : "Video ini belum dilaporkan Synckerja Agent"}
+        onClick={onReanalyze}
+      >
+        Analisa ulang
+      </button>
+    </div>
   );
 }
