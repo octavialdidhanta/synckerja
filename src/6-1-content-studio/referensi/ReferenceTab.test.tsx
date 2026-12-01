@@ -174,6 +174,23 @@ describe("ReferenceTab", () => {
     expect(screen.queryByText("Analisa ulang")).toBeNull();
   });
 
+  it("shows the claims to check above the reference, and a second jumps the video there", async () => {
+    const draft = parseReference("r5", {
+      judul: "Porkhouse",
+      file: "pork.mp4",
+      status: "draft",
+      catatan: 'Pakai gaya hook-nya saja.\nKlaim perlu dicek (29.1 dtk): "Kulit crispy tanpa cuka" — Klaim teknik.',
+    });
+    refsShown = [draft];
+    renderTab();
+    fireEvent.click(await screen.findByText("Porkhouse"));
+    expect(screen.getByText("Klaim perlu dicek (1)")).toBeTruthy();
+    expect(screen.getByText('"Kulit crispy tanpa cuka"')).toBeTruthy();
+    expect(screen.getByText("Pakai gaya hook-nya saja.")).toBeTruthy();
+    fireEvent.click(screen.getByTitle("Putar bagian ini"));
+    expect(await screen.findByText(/Muter berulang 0:29/)).toBeTruthy();
+  });
+
   it("marks a draft reference and approves it", async () => {
     const draft = parseReference("r5", { judul: "Draft AI", file: "draft.mp4", status: "draft", file_hash: "a".repeat(64) });
     refsShown = [ref, draft];

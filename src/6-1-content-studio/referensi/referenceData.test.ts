@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loopSeekTo } from "./ReferenceDetail";
-import { fmtT, motionKinds, parseReference, standardLine, unanalyzedFiles, pendingReferences, reanalysisState } from "./referenceData";
+import { fmtT, motionKinds, parseClaimsAndNotes, parseReference, standardLine, unanalyzedFiles, pendingReferences, reanalysisState } from "./referenceData";
 
 const r4 = parseReference("r4", {
   judul: "Rocky's BBQ — \"Masa kehabisan mulu\"",
@@ -143,5 +143,32 @@ describe("review status", () => {
       busy: false,
       error: "kredit habis",
     });
+  });
+});
+
+describe("claims to check", () => {
+  it("reads the claim lines the Agent writes in catatan and keeps the other notes", () => {
+    const catatan = [
+      "Referensi ini produk babi dari akun lain.",
+      'Klaim perlu dicek (29.1 dtk): "Kulit crispy tanpa cuka" — Klaim teknik/hasil, tidak ada di daftar klaim..',
+      'Klaim perlu dicek (3 dtk): "Butuh 3 hari" — Klaim durasi proses.',
+    ].join("\n");
+    expect(parseClaimsAndNotes({ catatan })).toEqual({
+      klaim: [
+        { detik: 3, teks: "Butuh 3 hari", alasan: "Klaim durasi proses" },
+        { detik: 29.1, teks: "Kulit crispy tanpa cuka", alasan: "Klaim teknik/hasil, tidak ada di daftar klaim" },
+      ],
+      catatan: ["Referensi ini produk babi dari akun lain."],
+    });
+  });
+
+  it("also reads a structured klaim_perlu_cek, without duplicates", () => {
+    const r = parseReference("r1", {
+      judul: "x",
+      catatan: 'Klaim perlu dicek (5 dtk): "A" — b.',
+      klaim_perlu_cek: [{ teks: "A", detik: 5, alasan: "b" }, { teks: "C", detik: 1, alasan: "d" }],
+    });
+    expect(r.klaim.map((k) => k.teks)).toEqual(["C", "A"]);
+    expect(parseReference("r2", { judul: "y" })).toMatchObject({ klaim: [], catatan: [] });
   });
 });

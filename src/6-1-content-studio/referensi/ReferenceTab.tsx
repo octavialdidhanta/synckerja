@@ -392,6 +392,7 @@ export function ReferenceTab({ headLeft }: Props) {
                 onApprove={() => void reviewAction("approve", current)}
                 onReanalyze={() => void reviewAction("reanalyze", current)}
               />
+              <ClaimBox r={current} onSeek={(t) => setJumpLoop({ t, loop: [t, t + 4], key: Date.now() })} />
               <RefDetail
                 r={current}
                 organizationId={organizationId ?? null}
@@ -464,6 +465,43 @@ export function ReviewBar({
       >
         Analisa ulang
       </button>
+    </div>
+  );
+}
+
+/** Claims to check before approving, and the analysis notes. Each second jumps the video there. */
+export function ClaimBox({ r, onSeek }: { r: Reference; onSeek: (t: number) => void }) {
+  if (!r.klaim.length && !r.catatan.length) return null;
+  return (
+    <div className="ref-claims">
+      {r.klaim.length ? (
+        <>
+          <div className="gt">Klaim perlu dicek ({r.klaim.length})</div>
+          <ul className="rl">
+            {r.klaim.map((k, i) => (
+              <li key={i}>
+                <button type="button" className="rt linkish" onClick={() => onSeek(k.detik)} title="Putar bagian ini">
+                  {fmtT(k.detik)}
+                </button>{" "}
+                <b>"{k.teks}"</b>
+                {k.alasan ? <span className="hint2 inl"> — {k.alasan}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {r.catatan.length ? (
+        <>
+          <div className="gt" style={r.klaim.length ? { marginTop: 10 } : undefined}>
+            Catatan analisa
+          </div>
+          <ul className="rl">
+            {r.catatan.map((c, i) => (
+              <li key={i}>{c}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </div>
   );
 }
