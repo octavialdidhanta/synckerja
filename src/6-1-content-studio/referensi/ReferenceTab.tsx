@@ -417,6 +417,8 @@ export function ReviewBar({
   onApprove: () => void;
   onReanalyze: () => void;
 }) {
+  // Approved references show nothing, unless a new analysis of them is queued, running or failed.
+  if (r.status === "approved" && !reanalysis) return null;
   return (
     <div className="note ref-review">
       {r.status === "draft" ? (
@@ -426,9 +428,7 @@ export function ReviewBar({
             Setujui
           </button>
         </>
-      ) : (
-        <>Disetujui.</>
-      )}{" "}
+      ) : null}{" "}
       {reanalysis ? (
         <span className="badge-new" title={reanalysis.error ?? undefined}>
           {reanalysis.label}
