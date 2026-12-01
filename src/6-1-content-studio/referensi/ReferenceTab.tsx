@@ -392,9 +392,9 @@ export function ReferenceTab({ headLeft }: Props) {
                 onApprove={() => void reviewAction("approve", current)}
                 onReanalyze={() => void reviewAction("reanalyze", current)}
               />
-              <ClaimBox r={current} onSeek={(t) => setJumpLoop({ t, loop: [t, t + 4], key: Date.now() })} />
               <RefDetail
                 r={current}
+                aside={<ClaimBox r={current} onSeek={(t) => setJumpLoop({ t, loop: [t, t + 4], key: Date.now() })} />}
                 organizationId={organizationId ?? null}
                 root={root}
                 jump={jump}

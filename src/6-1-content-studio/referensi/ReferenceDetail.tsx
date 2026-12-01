@@ -208,6 +208,7 @@ export function RefDetail({
   tonePinned = false,
   pinning = false,
   onPinTone,
+  aside,
 }: {
   r: Reference;
   organizationId: string | null;
@@ -219,6 +220,8 @@ export function RefDetail({
   tonePinned?: boolean;
   pinning?: boolean;
   onPinTone?: (tone: Tone) => void;
+  /** Shown first in the column next to the video (claims to check). */
+  aside?: React.ReactNode;
 }) {
   // katalog.html fitR(): the right column scrolls inside the video's height.
   const [h, setH] = useState<number | null>(null);
@@ -231,6 +234,7 @@ export function RefDetail({
     <div className="refw">
       <RefVideo file={r.file} organizationId={organizationId} root={root} jump={jump} onHeight={(v) => v > 50 && setH(v)} />
       <div className="rcol" style={h ? { maxHeight: h } : undefined}>
+        {aside}
         <div className="gt">Struktur</div>
         {r.struktur.map((s, i) => (
           <div key={i} className="rs" onClick={() => loopPart(s.a, s.b)} title="Putar berulang bagian ini">
