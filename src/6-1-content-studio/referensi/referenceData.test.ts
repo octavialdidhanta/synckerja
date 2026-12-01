@@ -137,7 +137,7 @@ describe("review status", () => {
     const r = parse("r1", { judul: "x", file: "A.mp4" });
     expect(reanalysisState(r, [])).toBeNull();
     expect(reanalysisState(r, [{ file: "a.mp4", status: "done", error: null }])).toBeNull();
-    expect(reanalysisState(r, [{ file: "a.mp4", status: "queued", error: null }])).toEqual({ label: "antre analisa ulang", busy: true, error: null });
+    expect(reanalysisState(r, [{ file: "a.mp4", status: "queued", error: null }])).toEqual({ label: "menganalisa ulang", busy: true, error: null });
     expect(reanalysisState(r, [{ file: "a.mp4", status: "failed", error: "kredit habis" }])).toEqual({
       label: "analisa ulang gagal",
       busy: false,

@@ -220,7 +220,8 @@ export function pendingReferences(files: string[], refs: Reference[], jobs: Refe
 }
 
 const REANALYSIS_LABEL: Record<string, string> = {
-  queued: "antre analisa ulang",
+  // Queued counts as working too: the person already asked for it, and the Agent takes it on its next idle round.
+  queued: "menganalisa ulang",
   running: "menganalisa ulang",
   failed: "analisa ulang gagal",
 };
