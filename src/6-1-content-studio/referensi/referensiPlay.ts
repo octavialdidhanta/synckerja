@@ -32,7 +32,10 @@ export function referensiFileError(probe: ReferensiFileProbe): string | null {
   return "Agent belum jalan";
 }
 
-/** Names of video files directly inside the org referensi folder, or why the folder cannot be read. */
+/**
+ * Names of video files directly inside the org referensi folder, or why the folder cannot be read. Files the Agent
+ * knows are copies of a video that already has a reference document are left out.
+ */
 export async function loadReferensiFolder(
   organizationId: string,
 ): Promise<{ root: "ready"; files: string[] } | { root: Exclude<ReferensiRoot, "checking" | "ready"> }> {
@@ -41,8 +44,12 @@ export async function loadReferensiFolder(
     const response = await fetch(referensiListUrl(organizationId));
     const text = await response.text();
     if (response.status === 200) {
-      const body = JSON.parse(text) as { files?: unknown };
-      const files = Array.isArray(body.files) ? body.files.filter((f): f is string => typeof f === "string" && f.length > 0) : [];
+      const body = JSON.parse(text) as { files?: unknown; same_as?: unknown };
+      // Agent 0.1.44+: files whose content already has a reference document under another name (a renamed copy).
+      const sameAs = body.same_as && typeof body.same_as === "object" ? (body.same_as as Record<string, unknown>) : {};
+      const files = Array.isArray(body.files)
+        ? body.files.filter((f): f is string => typeof f === "string" && f.length > 0 && typeof sameAs[f] !== "string")
+        : [];
       return { root: "ready", files };
     }
     if (response.status === 403) return { root: "other-org" };
