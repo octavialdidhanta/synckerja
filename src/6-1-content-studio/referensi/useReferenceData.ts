@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/shared/lib/supabaseClient";
 import { useOrgBootstrapPending } from "@/shared/auth/hooks/useOrgBootstrapPending";
 import { readAll, signCatalogMedia } from "../shared/catalogQuery";
@@ -58,4 +59,36 @@ export function useReferenceJobs() {
       });
     },
   });
+}
+
+type ReviewRpc = (
+  fn: "catalog_reference_approve" | "catalog_reference_reanalyze",
+  args: { p_organization_id: string; p_external_id: string },
+) => Promise<{ error: { message: string } | null }>;
+
+/** Approve a reference document or queue it for analysis again. Both refresh the reference list and jobs. */
+export function useReferenceReview() {
+  const { organizationId } = useOrgBootstrapPending();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = async (fn: "catalog_reference_approve" | "catalog_reference_reanalyze", externalId: string) => {
+    if (!organizationId) throw new Error("Organisasi belum siap.");
+    setBusy(externalId);
+    try {
+      const rpc = (supabase as unknown as { rpc: ReviewRpc }).rpc.bind(supabase);
+      const { error } = await rpc(fn, { p_organization_id: organizationId, p_external_id: externalId });
+      if (error) throw new Error(error.message);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["content-studio", "references", organizationId] }),
+        qc.invalidateQueries({ queryKey: ["content-studio", "reference-jobs", organizationId] }),
+      ]);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return {
+    busy,
+    approve: (externalId: string) => run("catalog_reference_approve", externalId),
+    reanalyze: (externalId: string) => run("catalog_reference_reanalyze", externalId),
+  };
 }

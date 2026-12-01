@@ -57,7 +57,13 @@ export interface Reference {
   mg: RefMotion[];
   /** Null until Claude writes a tone object on the document. */
   tone: Tone | null;
+  /** document.status: "draft" = written by AI, not checked yet. Older documents without a status are approved. */
+  status: ReferenceStatus;
+  /** document.file_hash is set: the Agent reported this video, so it can be analysed again. */
+  canReanalyze: boolean;
 }
+
+export type ReferenceStatus = "draft" | "approved";
 
 /** Roles of a visual, in katalog.html PERAN order. */
 export const PERAN = ["Hook", "Bukti proses", "Produk", "Detail", "Reveal", "Reaksi", "Penutup"];
@@ -135,6 +141,8 @@ export function parseReference(externalId: string, doc: Doc): Reference {
       };
     }),
     tone: parseToneDocument(doc.tone, externalId),
+    status: doc.status === "draft" ? "draft" : "approved",
+    canReanalyze: typeof doc.file_hash === "string" && /^[0-9a-f]{64}$/.test(doc.file_hash),
   };
 }
 
@@ -209,4 +217,19 @@ export function pendingReferences(files: string[], refs: Reference[], jobs: Refe
   for (const f of unanalyzedFiles(files, refs)) add(f);
   for (const j of byFile.values()) if (j.status !== "done") add(j.file);
   return [...out.values()];
+}
+
+const REANALYSIS_LABEL: Record<string, string> = {
+  queued: "antre analisa ulang",
+  running: "menganalisa ulang",
+  failed: "analisa ulang gagal",
+};
+
+/** Status of a new analysis of a reference that already has a document (queued, running or failed), or null. */
+export function reanalysisState(ref: Reference, jobs: ReferenceJob[]): { label: string; busy: boolean; error: string | null } | null {
+  const file = ref.file.toLowerCase();
+  if (!file) return null;
+  const j = [...jobs].reverse().find((x) => x.file.toLowerCase() === file);
+  if (!j || !REANALYSIS_LABEL[j.status]) return null;
+  return { label: REANALYSIS_LABEL[j.status]!, busy: j.status === "queued" || j.status === "running", error: j.status === "failed" ? j.error : null };
 }
