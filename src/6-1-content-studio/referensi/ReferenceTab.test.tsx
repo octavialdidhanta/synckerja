@@ -192,6 +192,29 @@ describe("ReferenceTab", () => {
     expect(await screen.findByText(/Muter berulang 0:29/)).toBeTruthy();
   });
 
+  it("offers a quiet Analisa ulang link on an approved reference, asking once before it runs", async () => {
+    const approved = parseReference("r1", { judul: "Uji klaim AdiOctane", file: "a.mp4", file_hash: "c".repeat(64), durasi: 132 });
+    refsShown = [approved];
+    renderTab();
+    fireEvent.click(await screen.findByText("Uji klaim AdiOctane"));
+    expect(screen.queryByText("Setujui")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Analisa ulang" }));
+    expect(reviewCalls).toEqual([]);
+    expect(screen.getByText("Ganti hasil ini dengan analisa baru (jadi draft)?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Batal" }));
+    expect(screen.getByRole("button", { name: "Analisa ulang" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Analisa ulang" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ya, analisa ulang" }));
+    await waitFor(() => expect(reviewCalls).toEqual(["reanalyze:r1"]));
+  });
+
+  it("has no Analisa ulang link for an approved reference the Agent never reported", async () => {
+    refsShown = [parseReference("r1", { judul: "Manual lama", file: "a.mp4" })];
+    renderTab();
+    fireEvent.click(await screen.findByText("Manual lama"));
+    expect(screen.queryByRole("button", { name: "Analisa ulang" })).toBeNull();
+  });
+
   it("marks a draft reference and approves it", async () => {
     const draft = parseReference("r5", { judul: "Draft AI", file: "draft.mp4", status: "draft", file_hash: "a".repeat(64) });
     refsShown = [ref, draft];

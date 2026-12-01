@@ -384,6 +384,13 @@ export function ReferenceTab({ headLeft }: Props) {
               <h2>{current.judul}</h2>
               <div className="sub">
                 {current.kreator} · {fmtT(current.durasi)} · {current.adaVo ? "ada VO" : "tanpa VO"}
+                {current.status === "approved" && current.canReanalyze && !reanalysisState(current, referenceJobs.data ?? []) ? (
+                  <ReanalyzeLink
+                    key={current.id}
+                    busy={review.busy === current.id}
+                    onConfirm={() => void reviewAction("reanalyze", current)}
+                  />
+                ) : null}
               </div>
               <ReviewBar
                 r={current}
@@ -503,5 +510,49 @@ export function ClaimBox({ r, onSeek }: { r: Reference; onSeek: (t: number) => v
         </>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Quiet "Analisa ulang" for an approved reference, in its info line. It spends Anthropic credit and replaces the
+ * approved text with a new draft, so it asks once inline (Ya / Batal) instead of running on the first click.
+ */
+export function ReanalyzeLink({ busy, onConfirm }: { busy: boolean; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <>
+        <span className="ref-relink-sep" aria-hidden>
+          ·
+        </span>
+        <button type="button" className="ref-relink" disabled={busy} onClick={() => setAsking(true)}>
+          Analisa ulang
+        </button>
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="ref-relink-sep" aria-hidden>
+        ·
+      </span>
+      <span className="ref-relink-ask" role="group" aria-label="Konfirmasi analisa ulang">
+        Ganti hasil ini dengan analisa baru (jadi draft)?
+        <button
+          type="button"
+          className="ref-relink strong"
+          disabled={busy}
+          onClick={() => {
+            setAsking(false);
+            onConfirm();
+          }}
+        >
+          Ya, analisa ulang
+        </button>
+        <button type="button" className="ref-relink" onClick={() => setAsking(false)}>
+          Batal
+        </button>
+      </span>
+    </>
   );
 }
