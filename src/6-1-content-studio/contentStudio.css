@@ -330,6 +330,9 @@
 .ck .ref .it:hover{background:var(--hover)}.ck .ref .it.on{background:var(--soft);color:var(--soft-tx);font-weight:600}
 .ck .ref .hint2.inl,.ck .ref .hint2.tight{margin:0}.ck .ref .hint2.tight{margin-top:3px}
 .ck .ref .badge-new{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:9px;background:var(--new);color:var(--on-media);font-weight:400}
+.ck .ref .spin{display:inline-block;width:9px;height:9px;margin-right:5px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:ck-ref-spin .8s linear infinite}
+@keyframes ck-ref-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ck .ref .spin{animation-duration:2.4s}}
 /* Video preview fills remaining viewport under app header + studio head + title. */
 .ck .ref .refw{display:flex;gap:16px;align-items:stretch;flex-wrap:nowrap;margin-top:10px;min-height:calc(100dvh - 230px);height:calc(100dvh - 230px)}
 .ck .ref .refw video,.ck .ref .rvph{height:100%;width:auto;max-width:min(480px,46vw);aspect-ratio:9/16;object-fit:contain;border-radius:10px;background:var(--media);flex:none}

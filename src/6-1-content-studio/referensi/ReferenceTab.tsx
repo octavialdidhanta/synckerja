@@ -311,11 +311,22 @@ export function ReferenceTab({ headLeft }: Props) {
                 <span className="ref-meta">
                   {fmtT(r.durasi)} · {r.adaVo ? "ada VO" : "tanpa VO"} · {r.bahasa}
                 </span>
-                {r.status === "draft" ? (
-                  <span className="badge-new" title="Hasil analisa AI, belum dicek">
-                    draft
-                  </span>
-                ) : null}
+                {(() => {
+                  const again = reanalysisState(r, referenceJobs.data ?? []);
+                  if (again?.busy) {
+                    return (
+                      <span className="badge-new">
+                        <span className="spin" aria-hidden />
+                        {again.label}
+                      </span>
+                    );
+                  }
+                  return r.status === "draft" ? (
+                    <span className="badge-new" title="Hasil analisa AI, belum dicek">
+                      draft
+                    </span>
+                  ) : null;
+                })()}
               </div>
             ))}
             {pending.map((p) => (
@@ -324,6 +335,7 @@ export function ReferenceTab({ headLeft }: Props) {
                   {p.file}
                 </span>
                 <span className="badge-new" title={p.error ?? undefined}>
+                  {p.status === "running" ? <span className="spin" aria-hidden /> : null}
                   {pendingLabel(p.status)}
                 </span>
               </div>
@@ -419,6 +431,15 @@ export function ReviewBar({
 }) {
   // Approved references show nothing, unless a new analysis of them is queued, running or failed.
   if (r.status === "approved" && !reanalysis) return null;
+  // While it is being analysed again: only the status, no buttons (the old result stays until the new one is in).
+  if (reanalysis?.busy) {
+    return (
+      <div className="note ref-review" role="status">
+        <span className="spin" aria-hidden />
+        <b>Menganalisa ulang</b>: hasil di bawah masih yang lama, otomatis diganti begitu analisa baru selesai.
+      </div>
+    );
+  }
   return (
     <div className="note ref-review">
       {r.status === "draft" ? (

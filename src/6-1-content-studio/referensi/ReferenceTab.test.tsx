@@ -160,6 +160,20 @@ describe("ReferenceTab", () => {
     expect(screen.getAllByText("belum dianalisa")).toHaveLength(1);
   });
 
+  it("while a draft is analysed again: badge says menganalisa ulang with a spinner, no Setujui / Analisa ulang", async () => {
+    const draft = parseReference("r5", { judul: "Draft AI", file: "draft.mp4", status: "draft", file_hash: "a".repeat(64) });
+    refsShown = [draft];
+    referenceJobs = [{ file: "draft.mp4", status: "queued", error: null }];
+    renderTab();
+    const badge = await screen.findByText("menganalisa ulang");
+    expect(badge.querySelector(".spin")).toBeTruthy();
+    expect(screen.queryByText("draft")).toBeNull();
+    fireEvent.click(screen.getByText("Draft AI"));
+    expect(screen.getByRole("status").querySelector(".spin")).toBeTruthy();
+    expect(screen.queryByText("Setujui")).toBeNull();
+    expect(screen.queryByText("Analisa ulang")).toBeNull();
+  });
+
   it("marks a draft reference and approves it", async () => {
     const draft = parseReference("r5", { judul: "Draft AI", file: "draft.mp4", status: "draft", file_hash: "a".repeat(64) });
     refsShown = [ref, draft];
@@ -184,8 +198,8 @@ describe("ReferenceTab", () => {
     referenceJobs = [{ file: "lapor.mp4", status: "running", error: null }];
     cleanupAndRender();
     fireEvent.click(await screen.findByText("Dilaporkan"));
-    expect(screen.getByText("menganalisa ulang")).toBeTruthy();
-    expect((screen.getByText("Analisa ulang") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Menganalisa ulang")).toBeTruthy();
+    expect(screen.queryByText("Analisa ulang")).toBeNull();
   });
 
   it("shows the analysis status of videos the Agent reported, even ones this laptop does not list", async () => {
