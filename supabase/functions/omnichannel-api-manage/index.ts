@@ -31,6 +31,79 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+function primaryDomainsFromOrigins(origins: string[]): string[] {
+  const hosts: string[] = [];
+  const seen = new Set<string>();
+  for (const origin of origins) {
+    try {
+      const host = new URL(origin).hostname.trim().toLowerCase();
+      if (!host || seen.has(host)) continue;
+      seen.add(host);
+      hosts.push(host);
+    } catch {
+      // Origin SDK sudah divalidasi; host yang tidak ter-parse diabaikan.
+    }
+  }
+  return hosts;
+}
+
+const WEB_ID_OWNED_BY_OTHER_ORG =
+  "web_id ini sudah terdaftar pada organisasi lain. Pilih web_id lain.";
+
+/** Baris properties.slug wajib ada sebelum sync analytics_web_access (FK web_id). */
+async function ensureSdkProperty(
+  admin: ReturnType<typeof createClient>,
+  organizationId: string,
+  webId: string,
+  displayName: string,
+  allowedOrigins: string[],
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const ownedByOtherOrg = (organizationIdOnRow: string) =>
+    organizationIdOnRow !== organizationId
+      ? { ok: false as const, status: 409, error: WEB_ID_OWNED_BY_OTHER_ORG }
+      : null;
+
+  const { data: existing, error: readErr } = await admin
+    .from("properties")
+    .select("slug, organization_id")
+    .eq("slug", webId)
+    .maybeSingle();
+
+  if (readErr) return { ok: false, status: 500, error: readErr.message };
+  if (existing) {
+    const conflict = ownedByOtherOrg(String(existing.organization_id));
+    if (conflict) return conflict;
+    return { ok: true };
+  }
+
+  const { error: insertErr } = await admin.from("properties").insert({
+    slug: webId,
+    display_name: displayName,
+    organization_id: organizationId,
+    is_active: true,
+    primary_domains: primaryDomainsFromOrigins(allowedOrigins),
+    metadata: { source: "omnichannel_sdk_token" },
+    updated_at: new Date().toISOString(),
+  });
+
+  if (!insertErr) return { ok: true };
+  if (insertErr.code !== "23505") {
+    return { ok: false, status: 500, error: insertErr.message };
+  }
+
+  const { data: raced, error: raceReadErr } = await admin
+    .from("properties")
+    .select("slug, organization_id")
+    .eq("slug", webId)
+    .maybeSingle();
+
+  if (raceReadErr) return { ok: false, status: 500, error: raceReadErr.message };
+  if (!raced) return { ok: false, status: 500, error: insertErr.message };
+  const conflict = ownedByOtherOrg(String(raced.organization_id));
+  if (conflict) return conflict;
+  return { ok: true };
+}
+
 async function requireOrgAdmin(
   admin: ReturnType<typeof createClient>,
   userId: string,
@@ -377,6 +450,19 @@ Deno.serve(async (req) => {
         error: `Batas token aktif tercapai (maks. ${MAX_ACTIVE_TOKENS_PER_ORG} per organisasi). Cabut token yang tidak dipakai.`,
         code: "LIMIT_EXCEEDED",
       }, 422);
+    }
+
+    if (tokenType === "sdk") {
+      const propertyResult = await ensureSdkProperty(
+        admin,
+        organizationId,
+        webId,
+        label?.trim() || webId,
+        allowedOrigins,
+      );
+      if (!propertyResult.ok) {
+        return json({ success: false, error: propertyResult.error }, propertyResult.status);
+      }
     }
 
     const plaintext = generateApiTokenPlaintext();

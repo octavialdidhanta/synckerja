@@ -1040,6 +1040,8 @@ export const enTranslations: TranslationDictionary = {
     "web_id \"{{webId}}\" is pending approval before it can be used.",
   "digitalMarketing.traffic.connectWebIdRequestSubmittedHint":
     "For automatic activation, create an SDK token in Omnichannel → API Integration with the same web_id.",
+  "digitalMarketing.traffic.connectWebIdLegacyHint":
+    "New websites are registered with an SDK token in Omnichannel → API Integration. This dialog is only for legacy web_ids: synckerja, vialdi, vialdi-wedding.",
   "digitalMarketing.traffic.kpi.compare.vsYesterday": "vs yesterday",
   "digitalMarketing.traffic.kpi.compare.vsPreviousDay": "vs previous day",
   "digitalMarketing.traffic.kpi.compare.vsLastWeek": "vs last week",
