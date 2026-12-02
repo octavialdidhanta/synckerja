@@ -115,6 +115,10 @@ export function ConnectWebIdDialog({
           <DialogTitle>Connect web_id</DialogTitle>
         </DialogHeader>
 
+        <p className="text-xs text-muted-foreground">
+          {t("digitalMarketing.traffic.connectWebIdLegacyHint")}
+        </p>
+
         <div className="grid gap-2">
           <Label htmlFor="webId">web_id</Label>
           <Input

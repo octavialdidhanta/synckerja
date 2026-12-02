@@ -1040,6 +1040,8 @@ export const idTranslations: TranslationDictionary = {
     "web_id \"{{webId}}\" menunggu approval sebelum bisa dipakai.",
   "digitalMarketing.traffic.connectWebIdRequestSubmittedHint":
     "Untuk aktivasi otomatis, buat token SDK di Omnichannel → Integrasi API dengan web_id yang sama.",
+  "digitalMarketing.traffic.connectWebIdLegacyHint":
+    "Website baru didaftarkan lewat token SDK di Omnichannel → Integrasi API. Dialog ini hanya untuk web_id lama: synckerja, vialdi, vialdi-wedding.",
   "digitalMarketing.traffic.kpi.compare.vsYesterday": "vs kemarin",
   "digitalMarketing.traffic.kpi.compare.vsPreviousDay": "vs hari sebelumnya",
   "digitalMarketing.traffic.kpi.compare.vsLastWeek": "vs minggu lalu",
