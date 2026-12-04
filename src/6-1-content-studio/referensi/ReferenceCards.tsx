@@ -137,7 +137,9 @@ export function MotionCard({
 }) {
   const f = x.font;
   const nearest = status.state === "belum" ? null : status.component;
-  const gaps = nearest ? componentGaps(x, nearest.key) : [];
+  // The analyzer's own list wins (it compared against what the Agent renders); older documents are guessed.
+  const fromAnalysis = Boolean(nearest && x.beda && x.komponen === nearest.key);
+  const gaps = nearest ? (fromAnalysis ? x.beda! : componentGaps(x, nearest.key)) : [];
   const pv = nearest ? componentPreview(nearest.key) : null;
   return (
     <div className="bt mgc">
@@ -194,7 +196,9 @@ export function MotionCard({
                 {gaps.length ? (
                   <span className="hint2 inl">Bedanya: {gaps.join("; ")}.</span>
                 ) : (
-                  <span className="hint2 inl">Nggak kelihatan beda besar dari deskripsinya. Cek videonya.</span>
+                  <span className="hint2 inl">
+                    {fromAnalysis ? "Menurut analisa: nggak ada beda besar." : "Nggak kelihatan beda besar dari deskripsinya. Cek videonya."}
+                  </span>
                 )}
               </>
             ) : (

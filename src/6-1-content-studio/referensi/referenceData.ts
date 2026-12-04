@@ -36,6 +36,8 @@ export interface RefMotion extends RefSegment {
   cara: string;
   /** Agent component key Claude wrote on the document (see agentComponents.ts); empty = decide from the wording. */
   komponen: string;
+  /** Differences from that component, written by the analyzer (Agent 0.1.49+); null = older document, guess them. */
+  beda: string[] | null;
   font: RefFont | null;
   thumbPath: string | null;
   samplePath: string | null;
@@ -175,6 +177,7 @@ export function parseReference(externalId: string, doc: Doc): Reference {
         sate: str(x.untuk) || str(x.sate),
         cara: str(x.cara_bikin) || str(x.cara),
         komponen: str(x.komponen),
+        beda: Array.isArray(x.beda) ? strings(x.beda) : null,
         font: f ? { asli: str(f.asli), mirip: strings(f.mirip), warna: strings(f.warna), catatan: str(f.catatan) } : null,
         thumbPath: path(x.storage_path),
         samplePath: path(x.sample_storage_path),

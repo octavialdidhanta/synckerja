@@ -38,7 +38,7 @@ const r4 = parseReference("r4", {
       sample_storage_path: "org/thumbs/references/r4/refmg_r4_00_sate.jpg",
       cara_bikin: "Remotion",
     },
-    { a: 1, b: 2, jenis: "Teks di belakang orang", nama: "Behind" },
+    { a: 1, b: 2, jenis: "Teks di belakang orang", nama: "Behind", komponen: "behind_person", beda: ["keluar dengan glitch", 3] },
     { a: 1, b: 2, nama: "Tanpa jenis" },
   ],
 });
@@ -47,6 +47,8 @@ describe("referenceData", () => {
   it("parses the referensi.json shape with storage paths and cara bikin", () => {
     expect(r4).toMatchObject({ id: "r4", adaVo: true, durasi: 66.3, file: "ref_rockys-bbq_masa-kehabisan_cewek.mp4" });
     expect(r4.beats[0]).toMatchObject({ index: 0, hook: true, thumbPath: "org/thumbs/references/r4/refb_r4_00.jpg", sate: { produk: "sate-kambing" } });
+    expect(r4.mg[1]).toMatchObject({ komponen: "behind_person", beda: ["keluar dengan glitch"] });
+    expect(r4.mg[0]!.beda).toBeNull(); // older document: no list from the analyzer
     expect(r4.mg[0]).toMatchObject({ cara: "Remotion", samplePath: "org/thumbs/references/r4/refmg_r4_00_sate.jpg", font: { mirip: ["Poppins Bold", "Montserrat Bold"] } });
     expect(r4.mg[2].jenis).toBe("Lainnya");
     expect(r4.tone).toBeNull();
