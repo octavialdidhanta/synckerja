@@ -6,7 +6,7 @@ import { splitJobs, type ShotJob } from "../shots/shotData";
 import { useShotData } from "../shots/useShotData";
 import { useShotSave } from "../shots/useShotSave";
 import { BeatCard, MotionCard } from "./ReferenceCards";
-import { componentTaskDescription, componentTaskTitle, motionStatus, newestAgentVersion } from "./agentComponents";
+import { componentStandardLine, componentTaskDescription, componentTaskTitle, motionStatus, type AgentComponent, type Laptop } from "./agentComponents";
 import { useAgentDevices } from "../agent/useAgentData";
 import { supabase } from "@/shared/lib/supabaseClient";
 import { useOrgBootstrapPending } from "@/shared/auth/hooks/useOrgBootstrapPending";
@@ -52,14 +52,16 @@ export function ReferenceTab({ headLeft }: Props) {
 
   const [sel, setSel] = useState<Sel>({ kind: "gaya" });
   const [jump, setJump] = useState<Jump | null>(null);
-  const [mgFilter, setMgFilter] = useState("Semua");
   const [styleEdit, setStyleEdit] = useState<{ key: string; text: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [root, setRoot] = useState<ReferensiRoot>("checking");
   const [files, setFiles] = useState<string[]>([]);
   const { organizationId } = useOrgBootstrapPending();
   const devices = useAgentDevices();
-  const agentVersion = useMemo(() => newestAgentVersion((devices.data ?? []).map((d) => d.agent_devices?.agent_version)), [devices.data]);
+  const laptops = useMemo<Laptop[]>(
+    () => (devices.data ?? []).filter((d) => d.agent_devices).map((d) => ({ version: d.agent_devices!.agent_version, tools: d.agent_devices!.tools })),
+    [devices.data],
+  );
 
   const flash = useCallback((t: string) => {
     setToast(t);
@@ -219,7 +221,7 @@ export function ReferenceTab({ headLeft }: Props) {
   const makeStandard = async (r: Reference, m: RefMotion) => {
     setSel({ kind: "gaya" });
     setStyleEdit({ key: "teks", text: `${teks}\n${standardLine(r, m)}` });
-    if (motionStatus(m, agentVersion).state !== "belum") {
+    if (motionStatus(m, laptops).state !== "belum") {
       flash("Baris baru ditambah di Gaya teks. Hapus baris lama yang bentrok, lalu Simpan");
       return;
     }
@@ -231,6 +233,12 @@ export function ReferenceTab({ headLeft }: Props) {
           ? "Baris baru ditambah di Gaya teks. Task \"Bikin komponen\" untuk ini sudah ada."
           : "Baris baru ditambah di Gaya teks, tapi task \"Bikin komponen\" gagal dibuat. Coba lagi.",
     );
+  };
+
+  const makeComponentStandard = (c: AgentComponent) => {
+    setSel({ kind: "gaya" });
+    setStyleEdit({ key: "teks", text: `${teks}\n${componentStandardLine(c)}` });
+    flash("Baris baru ditambah di Gaya teks. Hapus baris lama yang bentrok, lalu Simpan");
   };
 
   const beatCard = (r: Reference, x: RefBeat, inBank: boolean) => (
@@ -259,7 +267,7 @@ export function ReferenceTab({ headLeft }: Props) {
       image={x.thumbPath ? images[x.thumbPath] : undefined}
       sample={x.samplePath ? images[x.samplePath] : undefined}
       showSource={inBank}
-      status={motionStatus(x, agentVersion)}
+      status={motionStatus(x, laptops)}
       onLoop={() => openRef(r, { t: x.a, loop: [x.a, x.b], key: Date.now() })}
       onStandard={() => void makeStandard(r, x)}
     />
@@ -370,7 +378,7 @@ export function ReferenceTab({ headLeft }: Props) {
                 ))}
             </>
           ) : sel.kind === "mg" ? (
-            <MotionBank all={allMg} filter={mgFilter} setFilter={setMgFilter} card={(r, x) => motionCard(r, x, true)} />
+            <MotionBank laptops={laptops} all={allMg} onStandard={makeComponentStandard} card={(r, x) => motionCard(r, x, true)} />
           ) : sel.kind === "new" ? (
             <>
               <h2>{sel.file}</h2>

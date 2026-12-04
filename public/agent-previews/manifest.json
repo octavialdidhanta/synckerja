@@ -1,0 +1,83 @@
+{
+  "agent_version": "0.1.44",
+  "generated_at": "2026-12-04T14:09:29.536Z",
+  "components": [
+    {
+      "key": "subtitle",
+      "label": "Subtitle per frasa",
+      "seconds": 3,
+      "video": "subtitle.mp4",
+      "poster": "subtitle.jpg"
+    },
+    {
+      "key": "subtitle_highlight",
+      "label": "Subtitle kata menyala",
+      "seconds": 3,
+      "video": "subtitle_highlight.mp4",
+      "poster": "subtitle_highlight.jpg"
+    },
+    {
+      "key": "hook_pop",
+      "label": "Hook pop / getar",
+      "seconds": 2.5,
+      "video": "hook_pop.mp4",
+      "poster": "hook_pop.jpg"
+    },
+    {
+      "key": "judul_ketik",
+      "label": "Judul diketik",
+      "seconds": 3,
+      "video": "judul_ketik.mp4",
+      "poster": "judul_ketik.jpg"
+    },
+    {
+      "key": "menu_label",
+      "label": "Label nama menu",
+      "seconds": 3,
+      "video": "menu_label.mp4",
+      "poster": "menu_label.jpg"
+    },
+    {
+      "key": "label_info",
+      "label": "Label info slide",
+      "seconds": 3,
+      "video": "label_info.mp4",
+      "poster": "label_info.jpg"
+    },
+    {
+      "key": "teks_fade",
+      "label": "Teks fade / pop",
+      "seconds": 3,
+      "video": "teks_fade.mp4",
+      "poster": "teks_fade.jpg"
+    },
+    {
+      "key": "halftone",
+      "label": "Transisi halftone",
+      "seconds": 2.5,
+      "video": "halftone.mp4",
+      "poster": "halftone.jpg"
+    },
+    {
+      "key": "wa_button",
+      "label": "Tombol WhatsApp",
+      "seconds": 3,
+      "video": "wa_button.mp4",
+      "poster": "wa_button.jpg"
+    },
+    {
+      "key": "lokasi_rise",
+      "label": "Label lokasi naik",
+      "seconds": 3,
+      "video": "lokasi_rise.mp4",
+      "poster": "lokasi_rise.jpg"
+    },
+    {
+      "key": "behind_person",
+      "label": "Teks di belakang orang",
+      "seconds": 2.5,
+      "video": "behind_person.mp4",
+      "poster": "behind_person.jpg"
+    }
+  ]
+}

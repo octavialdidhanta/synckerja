@@ -1,6 +1,17 @@
 /** One reference (video left, analysis right) and the motion graphic bank, ported from katalog.html refDetail() / mgBank(). */
 import { useEffect, useRef, useState } from "react";
-import { fmtT, motionKinds, type RefBeat, type RefMotion, type Reference } from "./referenceData";
+import {
+  AGENT_COMPONENTS,
+  agentComponent,
+  componentFor,
+  componentPreview,
+  componentStatus,
+  type AgentComponent,
+  type Laptop,
+  type MotionStatus,
+} from "./agentComponents";
+import { MotionStatusBadge } from "./ReferenceCards";
+import { fmtT, type RefBeat, type RefMotion, type Reference } from "./referenceData";
 import { probeReferensi, referensiFileError, referensiPlayUrl, referensiRootLabel, type ReferensiRoot } from "./referensiPlay";
 import type { Tone } from "./tone";
 /** `key` forces re-apply when the same segment is clicked again (katalog.html loopR). */
@@ -306,39 +317,67 @@ export function RefDetail({
 }
 
 export function MotionBank({
+  laptops,
   all,
-  filter,
-  setFilter,
+  onStandard,
   card,
 }: {
+  laptops: Laptop[];
   all: Array<{ r: Reference; x: RefMotion }>;
-  filter: string;
-  setFilter: (j: string) => void;
+  onStandard: (c: AgentComponent) => void;
   card: (r: Reference, x: RefMotion) => React.ReactNode;
 }) {
-  const kinds = motionKinds(all.map((o) => o.x));
-  const shown = filter === "Semua" ? all : all.filter((o) => o.x.jenis === filter);
+  const usedBy = new Map<string, number>();
+  const backlog: Array<{ r: Reference; x: RefMotion }> = [];
+  for (const o of all) {
+    const key = componentFor(o.x);
+    if (key && agentComponent(key)) usedBy.set(key, (usedBy.get(key) ?? 0) + 1);
+    else backlog.push(o);
+  }
   return (
     <>
       <h2>★ Bank Motion Graphic</h2>
       <div className="sub">
-        Semua motion graphic dari referensi: gaya teks, animasi, font, transisi. Klik gambar buat muter momennya berulang.{" "}
-        <b>Jadiin standar</b> = masuk ke Gaya baku.
+        Komponen yang beneran bisa dirender Synckerja Agent. Videonya hasil render Agent sendiri, jadi begini persis yang keluar
+        di MP4. <b>Jadiin standar</b> = masuk ke Gaya baku.
       </div>
-      <div className="mgf">
-        {[{ jenis: "Semua", n: all.length }, ...kinds].map((k) => (
-          <button key={k.jenis} type="button" className={"mini" + (filter === k.jenis ? " on" : "")} onClick={() => setFilter(k.jenis)}>
-            {k.jenis} ({k.n})
-          </button>
-        ))}
+      {AGENT_COMPONENTS.map((c) => (
+        <ComponentCard key={c.key} component={c} status={componentStatus(c, laptops)} used={usedBy.get(c.key) ?? 0} onStandard={() => onStandard(c)} />
+      ))}
+      <div className="gt" style={{ marginTop: 18 }}>
+        Dari referensi, belum ada komponennya ({backlog.length})
       </div>
-      {shown.length ? (
-        shown.map((o) => card(o.r, o.x))
-      ) : (
-        <div className="hint2">
-          Belum ada. Minta Claude: <b>"analisa motion graphic referensi X"</b>.
-        </div>
-      )}
+      <div className="sub">Motion di video referensi yang Agent belum bisa bikin. Jadiin standar = bikin task &quot;Bikin komponen&quot;.</div>
+      {backlog.length ? backlog.map((o) => card(o.r, o.x)) : <div className="hint2">Semua motion referensi sudah ada komponennya.</div>}
     </>
+  );
+}
+
+function ComponentCard({
+  component: c,
+  status,
+  used,
+  onStandard,
+}: {
+  component: AgentComponent;
+  status: MotionStatus;
+  used: number;
+  onStandard: () => void;
+}) {
+  const pv = componentPreview(c.key);
+  return (
+    <div className="bt mgc lib">
+      <video className="pv" src={pv.video} poster={pv.poster} autoPlay muted loop playsInline preload="metadata" />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <b>{c.label}</b> <MotionStatusBadge status={status} />
+        <div style={{ marginTop: 2 }}>{c.desc}</div>
+        <div className="hint2 tight">{used ? `Mirip ${used} motion di referensi.` : "Belum ada referensi yang mirip."}</div>
+        <div style={{ marginTop: 6 }}>
+          <button type="button" className="mini" onClick={onStandard}>
+            ★ Jadiin standar
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
