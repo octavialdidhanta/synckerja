@@ -280,7 +280,8 @@ describe("ReferenceTab", () => {
     await screen.findByText(/Laptop/);
     fireEvent.click(screen.getByText("Rocky's BBQ — Masa kehabisan"));
     expect(await screen.findByText("File tidak ada di folder referensi")).toBeTruthy();
-    expect(document.querySelector("video")).toBeNull();
+    // Only the reference player counts; component previews (.smp / .pv) are separate videos.
+    expect(document.querySelector("video:not(.smp):not(.pv)")).toBeNull();
   });
 
   it("puts a visual into the active Shot List job like katalog.html beatPakai()", async () => {
@@ -311,15 +312,16 @@ describe("ReferenceTab", () => {
     expect(screen.getAllByText(/Belum ada job aktif di Shot List/).length).toBeGreaterThan(0);
   });
 
-  it("Jadiin standar opens Gaya teks with the new line, and Simpan saves it", async () => {
+  it("Bank Motion Graphic lists the Agent components; Jadiin standar puts one in Gaya teks", async () => {
     renderTab();
     fireEvent.click(screen.getByText("★ Bank Motion Graphic"));
-    expect(screen.getByText("Subtitle (1)")).toBeTruthy();
-    fireEvent.click(screen.getByText("★ Jadiin standar"));
+    expect(screen.getByText("Subtitle per frasa")).toBeTruthy();
+    expect(screen.getByText("Mirip 1 motion di referensi.")).toBeTruthy();
+    fireEvent.click(screen.getAllByText("★ Jadiin standar")[0]!);
     const fields = screen.getAllByLabelText(/Aturan \d+/) as HTMLTextAreaElement[];
     expect(fields.map((field) => field.value)).toEqual([
       "Hook kuning",
-      "Subtitle (dari Rocky's BBQ): Subtitle krem. Tanpa animasi. Font mirip Poppins Bold, warna #FAF8B2.",
+      'Motion standar: Subtitle per frasa (komponen Agent "subtitle"). Teks VO berganti per frasa di bawah, tanpa animasi.',
     ]);
     await act(async () => {
       fireEvent.click(screen.getByText("Simpan"));
@@ -327,7 +329,7 @@ describe("ReferenceTab", () => {
     expect(styleSaves).toEqual([
       {
         key: "teks",
-        body: "- Hook kuning\n- Subtitle (dari Rocky's BBQ): Subtitle krem. Tanpa animasi. Font mirip Poppins Bold, warna #FAF8B2.",
+        body: '- Hook kuning\n- Motion standar: Subtitle per frasa (komponen Agent "subtitle"). Teks VO berganti per frasa di bawah, tanpa animasi.',
       },
     ]);
   });

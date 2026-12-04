@@ -10,6 +10,8 @@ import type { RefMotion } from "./referenceData";
 export interface AgentComponent {
   key: string;
   label: string;
+  /** One line on what it does, shown in the Bank Motion Graphic library. */
+  desc: string;
   /** First Agent version that renders it. */
   since: string;
   /** Selfcheck tools (agent_devices.tools keys) the laptop needs for it. Defaults to RENDER_TOOLS. */
@@ -28,17 +30,17 @@ export interface Laptop {
 }
 
 export const AGENT_COMPONENTS: AgentComponent[] = [
-  { key: "subtitle", label: "Subtitle per frasa", since: "0.1.10" },
-  { key: "subtitle_highlight", label: "Subtitle kata menyala", since: "0.1.10" },
-  { key: "hook_pop", label: "Hook pop / getar", since: "0.1.10" },
-  { key: "judul_ketik", label: "Judul diketik", since: "0.1.10" },
-  { key: "menu_label", label: "Label nama menu", since: "0.1.10" },
-  { key: "label_info", label: "Label info slide", since: "0.1.10" },
-  { key: "teks_fade", label: "Teks fade / pop", since: "0.1.10" },
-  { key: "halftone", label: "Transisi halftone", since: "0.1.10" },
-  { key: "wa_button", label: "Tombol WhatsApp", since: "0.1.23" },
-  { key: "lokasi_rise", label: "Label lokasi naik", since: "0.1.23" },
-  { key: "behind_person", label: "Teks di belakang orang", since: "0.1.10", needs: [...RENDER_TOOLS, ...MATTING_TOOLS] },
+  { key: "subtitle", label: "Subtitle per frasa", desc: "Teks VO berganti per frasa di bawah, tanpa animasi.", since: "0.1.10" },
+  { key: "subtitle_highlight", label: "Subtitle kata menyala", desc: "Kata yang lagi diucapkan berubah warna dan sedikit membesar.", since: "0.1.10" },
+  { key: "hook_pop", label: "Hook pop / getar", desc: "Teks hook besar muncul pop lalu bergetar kecil.", since: "0.1.10" },
+  { key: "judul_ketik", label: "Judul diketik", desc: "Judul muncul huruf per huruf seperti diketik.", since: "0.1.10" },
+  { key: "menu_label", label: "Label nama menu", desc: "Nama menu diketik di kotak warna, kotak memanjang dari kiri.", since: "0.1.10" },
+  { key: "label_info", label: "Label info slide", desc: "Label info berlatar warna masuk geser dari kiri.", since: "0.1.10" },
+  { key: "teks_fade", label: "Teks fade / pop", desc: "Teks biasa yang muncul memudar atau pop.", since: "0.1.10" },
+  { key: "halftone", label: "Transisi halftone", desc: "Penutup: gambar jadi titik-titik cetak lalu putih (bisa dengan logo).", since: "0.1.10" },
+  { key: "wa_button", label: "Tombol WhatsApp", desc: "Tombol chat hijau pop lalu berdenyut pelan.", since: "0.1.23" },
+  { key: "lokasi_rise", label: "Label lokasi naik", desc: "Label lokasi naik dari bawah sambil muncul.", since: "0.1.23" },
+  { key: "behind_person", label: "Teks di belakang orang", desc: "Teks besar di belakang orang: kepala/badan menutupi sebagian huruf.", since: "0.1.45", needs: [...RENDER_TOOLS, ...MATTING_TOOLS] },
 ];
 
 const BY_KEY = new Map(AGENT_COMPONENTS.map((c) => [c.key, c]));
@@ -109,6 +111,11 @@ export function motionStatus(m: Parameters<typeof componentFor>[0], laptops: Lap
   const key = componentFor(m);
   const component = key ? BY_KEY.get(key) ?? null : null;
   if (!component) return { state: "belum", component: null };
+  return componentStatus(component, laptops);
+}
+
+/** Status of one Agent component on this org's laptops (see motionStatus). */
+export function componentStatus(component: AgentComponent, laptops: Laptop[] | string | null): Exclude<MotionStatus, { state: "belum" }> {
   const list: Laptop[] = typeof laptops === "string" ? [{ version: laptops, tools: null }] : laptops ?? [];
   const known = list.filter((l) => l.version);
   if (known.length === 0) return { state: "bisa", component };
@@ -117,7 +124,56 @@ export function motionStatus(m: Parameters<typeof componentFor>[0], laptops: Lap
   const needs = component.needs ?? RENDER_TOOLS;
   const gaps = newEnough.map((l) => missingTools(l.tools, needs));
   if (gaps.some((g) => g.length === 0)) return { state: "bisa", component };
-  return { state: "setup", component, missing: gaps.sort((a, b) => a.length - b.length)[0]! };
+  return { state: "setup", component, missing: gaps.sort((x, y) => x.length - y.length)[0]! };
+}
+
+/** The component an Agent key names, or null. */
+export function agentComponent(key: string | null | undefined): AgentComponent | null {
+  return key ? BY_KEY.get(key) ?? null : null;
+}
+
+/** Preview the Agent rendered for a component (synckerja-agent `npm run previews` → public/agent-previews). */
+export function componentPreview(key: string): { video: string; poster: string } {
+  const base = `${import.meta.env.BASE_URL ?? "/"}agent-previews/${key}`;
+  return { video: `${base}.mp4`, poster: `${base}.jpg` };
+}
+
+/** Gaya teks line that makes a library component the standard. */
+export function componentStandardLine(c: AgentComponent): string {
+  return `- Motion standar: ${c.label} (komponen Agent "${c.key}"). ${c.desc}`;
+}
+
+/** Fonts the Agent ships (synckerja-agent assets/fonts). */
+export const AGENT_FONTS = ["Poppins", "Instrument Serif"];
+
+/** Words in a motion's animation that no Agent component does yet. */
+const UNSUPPORTED_MOTION: Array<[RegExp, string]> = [
+  [/blur/, "efek blur"],
+  [/zoom/, "zoom"],
+  [/glitch/, "glitch"],
+  [/glow|bercahaya|berpendar/, "glow"],
+  [/partikel|particle|confetti/, "partikel"],
+  [/\b3d\b/, "efek 3D"],
+  [/rotasi|berputar|\bspin\b|memutar/, "rotasi"],
+  [/gradasi|gradient/, "teks gradasi"],
+  [/outline tanpa isi|tanpa isi|hollow/, "teks outline tanpa isi"],
+  [/bayangan|shadow/, "bayangan teks (Agent pakai stroke)"],
+];
+
+/**
+ * How a reference motion differs from the nearest Agent component: a font the Agent does not ship, and animation
+ * effects no component has. A rough read of Claude's description, so it can miss things; empty = nothing spotted.
+ */
+export function componentGaps(m: Pick<RefMotion, "animasi" | "deskripsi" | "cara"> & { font?: RefMotion["font"] }): string[] {
+  const gaps: string[] = [];
+  const f = m.font;
+  if (f) {
+    const ours = f.mirip.some((name) => AGENT_FONTS.some((a) => name.toLowerCase().includes(a.toLowerCase())));
+    if (!ours) gaps.push(`font ${f.mirip[0] ?? f.asli} belum ada (Agent pakai ${AGENT_FONTS.join(" / ")})`);
+  }
+  const t = `${m.animasi} ${m.deskripsi} ${m.cara}`.toLowerCase();
+  for (const [re, label] of UNSUPPORTED_MOTION) if (re.test(t)) gaps.push(`${label} belum ada`);
+  return gaps;
 }
 
 /** Newest agent_version among the org's laptops. */

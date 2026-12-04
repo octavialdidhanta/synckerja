@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { LocationItem, MenuItem } from "../library/libraryData";
 import type { ShotJob } from "../shots/shotData";
-import type { MotionStatus } from "./agentComponents";
+import { componentGaps, componentPreview, type MotionStatus } from "./agentComponents";
 import { fmtT, type RefBeat, type RefMotion, type Reference } from "./referenceData";
 
 export function BeatCard({
@@ -128,6 +128,9 @@ export function MotionCard({
   onStandard: () => void;
 }) {
   const f = x.font;
+  const nearest = status.state === "belum" ? null : status.component;
+  const gaps = nearest ? componentGaps(x) : [];
+  const pv = nearest ? componentPreview(nearest.key) : null;
   return (
     <div className="bt mgc">
       {image ? (
@@ -170,20 +173,34 @@ export function MotionCard({
           </div>
         ) : null}
         <div className="sa" style={{ display: "flex", gap: 10 }}>
-          {sample ? <img className="smp" src={sample} alt="" onClick={() => window.open(sample, "_blank", "noopener")} title="Contoh versi brand ini" /> : null}
+          {pv ? (
+            <video className="smp" src={pv.video} poster={pv.poster} autoPlay muted loop playsInline preload="metadata" title="Hasil render Agent untuk komponen ini" />
+          ) : sample ? (
+            <img className="smp" src={sample} alt="" onClick={() => window.open(sample, "_blank", "noopener")} title="Contoh versi brand ini" />
+          ) : null}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <b>Buat brand ini:</b> {x.sate}
-            <br />
-            <span className="hint2 inl">
-              {sample ? "Gambar kiri = contoh versi brand ini." : "Contoh gerak (demo Remotion) dibikin kalau lo tandain."}
-            </span>
+            {nearest ? (
+              <>
+                <b>Paling mirip di Agent:</b> {nearest.label}
+                <br />
+                {gaps.length ? (
+                  <span className="hint2 inl">Bedanya: {gaps.join("; ")}.</span>
+                ) : (
+                  <span className="hint2 inl">Nggak kelihatan beda besar dari deskripsinya. Cek videonya.</span>
+                )}
+              </>
+            ) : (
+              <>
+                <b>Belum ada di Agent.</b> <span className="hint2 inl">Jadiin standar bakal bikin task &quot;Bikin komponen&quot;.</span>
+              </>
+            )}
+            <div style={{ marginTop: 6 }}>
+              <b>Buat brand ini:</b> {x.sate}
+            </div>
             <div style={{ marginTop: 6 }}>
               <button type="button" className="mini" onClick={onStandard}>
-                ★ Jadiin standar
+                {nearest ? "★ Jadiin standar" : "🛠 Jadiin standar + bikin komponen"}
               </button>
-              {status.state === "belum" ? (
-                <span className="hint2 inl"> Agent belum bisa bikin ini: klik juga bikin task &quot;Bikin komponen&quot;.</span>
-              ) : null}
             </div>
           </div>
         </div>

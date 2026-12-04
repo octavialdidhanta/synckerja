@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareVersion, componentFor, componentTaskTitle, motionStatus, newestAgentVersion } from "./agentComponents";
+import { compareVersion, componentFor, componentGaps, componentTaskTitle, motionStatus, newestAgentVersion } from "./agentComponents";
 
 const m = (jenis: string, nama: string, animasi = "", extra: { komponen?: string; deskripsi?: string; cara?: string } = {}) => ({
   jenis,
@@ -60,14 +60,14 @@ describe("motionStatus", () => {
   const behind = m("Teks di belakang orang", "HOOK di belakang kepala");
 
   it("asks for laptop setup when the Agent is new enough but the matting models are missing", () => {
-    const s = motionStatus(behind, [{ version: "0.1.44", tools: { ...renderOk, onnxruntime: ok, sam2: { ok: false }, rvm: { ok: false } } }]);
+    const s = motionStatus(behind, [{ version: "0.1.45", tools: { ...renderOk, onnxruntime: ok, sam2: { ok: false }, rvm: { ok: false } } }]);
     expect(s.state).toBe("setup");
     if (s.state === "setup") expect(s.missing).toEqual(["sam2", "rvm"]);
   });
 
   it("is bisa when any one laptop has everything", () => {
-    const tenantLaptop = { version: "0.1.44", tools: { ...renderOk, sam2: { ok: false } } };
-    const ownerLaptop = { version: "0.1.44", tools: { ...renderOk, onnxruntime: ok, sam2: ok, rvm: ok } };
+    const tenantLaptop = { version: "0.1.45", tools: { ...renderOk, sam2: { ok: false } } };
+    const ownerLaptop = { version: "0.1.45", tools: { ...renderOk, onnxruntime: ok, sam2: ok, rvm: ok } };
     expect(motionStatus(behind, [tenantLaptop, ownerLaptop]).state).toBe("bisa");
   });
 
@@ -75,6 +75,27 @@ describe("motionStatus", () => {
     expect(motionStatus(wa, [{ version: "0.1.44", tools: { ...renderOk, fonts: { ok: false, detail: "tidak ada" } } }]).state).toBe("setup");
     expect(motionStatus(wa, [{ version: "0.1.44", tools: {} }]).state).toBe("bisa");
     expect(motionStatus(wa, []).state).toBe("bisa");
+  });
+});
+
+describe("componentGaps", () => {
+  it("names a font the Agent does not ship and effects no component has", () => {
+    const gaps = componentGaps({
+      animasi: "Muncul cepat, ukuran membesar (pop/scale), lalu blur keluar.",
+      deskripsi: "'STOP THE' outline tanpa isi, 'HOOK!' kuning tebal.",
+      cara: "",
+      font: { asli: "Sans condensed", mirip: ["Anton", "Bebas Neue"], warna: [], catatan: "" },
+    });
+    expect(gaps).toEqual([
+      "font Anton belum ada (Agent pakai Poppins / Instrument Serif)",
+      "efek blur belum ada",
+      "teks outline tanpa isi belum ada",
+    ]);
+  });
+  it("is empty when font and motion match", () => {
+    expect(
+      componentGaps({ animasi: "Ganti per frasa, tanpa efek.", deskripsi: "", cara: "", font: { asli: "Sans", mirip: ["Montserrat", "Poppins"], warna: [], catatan: "" } }),
+    ).toEqual([]);
   });
 });
 

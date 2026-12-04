@@ -6,7 +6,7 @@ import { splitJobs, type ShotJob } from "../shots/shotData";
 import { useShotData } from "../shots/useShotData";
 import { useShotSave } from "../shots/useShotSave";
 import { BeatCard, MotionCard } from "./ReferenceCards";
-import { componentTaskDescription, componentTaskTitle, motionStatus, type Laptop } from "./agentComponents";
+import { componentStandardLine, componentTaskDescription, componentTaskTitle, motionStatus, type AgentComponent, type Laptop } from "./agentComponents";
 import { useAgentDevices } from "../agent/useAgentData";
 import { supabase } from "@/shared/lib/supabaseClient";
 import { useOrgBootstrapPending } from "@/shared/auth/hooks/useOrgBootstrapPending";
@@ -52,7 +52,6 @@ export function ReferenceTab({ headLeft }: Props) {
 
   const [sel, setSel] = useState<Sel>({ kind: "gaya" });
   const [jump, setJump] = useState<Jump | null>(null);
-  const [mgFilter, setMgFilter] = useState("Semua");
   const [styleEdit, setStyleEdit] = useState<{ key: string; text: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [root, setRoot] = useState<ReferensiRoot>("checking");
@@ -236,6 +235,12 @@ export function ReferenceTab({ headLeft }: Props) {
     );
   };
 
+  const makeComponentStandard = (c: AgentComponent) => {
+    setSel({ kind: "gaya" });
+    setStyleEdit({ key: "teks", text: `${teks}\n${componentStandardLine(c)}` });
+    flash("Baris baru ditambah di Gaya teks. Hapus baris lama yang bentrok, lalu Simpan");
+  };
+
   const beatCard = (r: Reference, x: RefBeat, inBank: boolean) => (
     <BeatCard
       key={`${r.id}-b${x.index}`}
@@ -373,7 +378,7 @@ export function ReferenceTab({ headLeft }: Props) {
                 ))}
             </>
           ) : sel.kind === "mg" ? (
-            <MotionBank all={allMg} filter={mgFilter} setFilter={setMgFilter} card={(r, x) => motionCard(r, x, true)} />
+            <MotionBank laptops={laptops} all={allMg} onStandard={makeComponentStandard} card={(r, x) => motionCard(r, x, true)} />
           ) : sel.kind === "new" ? (
             <>
               <h2>{sel.file}</h2>
