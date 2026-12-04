@@ -259,7 +259,12 @@ export function gayaAnimations(gaya: CatalogTextBlocks): {
   const subLine = subtitleLine(teks);
   const spoken = /(diucapkan|diucapin|diomongin|spoken)/i.test(subLine);
   const cut = /tanpa animasi|langsung ganti/i.test(subLine);
-  const lit = extractHexColors(subLine).find((h) => h !== "#FFFFFF" && h !== "#000000") ?? null;
+  // Colour of the lit word: from the Subtitle line that describes the spoken word (the standard one, or a variant
+  // when Motion standar picks "kata menyala" while the standard line is a plain cut), else Gaya kuning.
+  const spokenLine = spoken
+    ? subLine
+    : (teks.split(/\r?\n/).find((l) => /^\s*-?\s*subtitle/i.test(l) && /(diucapkan|diucapin|diomongin|spoken)/i.test(l)) ?? "");
+  const lit = extractHexColors(spokenLine).find((h) => h !== "#FFFFFF" && h !== "#000000") ?? null;
   const m = motionStandard(gaya);
   const hookPick = m.hook ? HOOK_MOTIONS[m.hook] : null;
   const sub = m.subtitle ? SUBTITLE_MOTIONS[m.subtitle] : spoken ? "highlight" : cut ? "none" : "pop";
