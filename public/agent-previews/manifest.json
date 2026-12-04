@@ -1,6 +1,6 @@
 {
-  "agent_version": "0.1.45",
-  "generated_at": "2026-12-04T15:05:55.272Z",
+  "agent_version": "0.1.47",
+  "generated_at": "2026-12-04T16:06:34.115Z",
   "components": [
     {
       "key": "subtitle",
@@ -85,6 +85,13 @@
       "seconds": 3,
       "video": "lokasi_rise.mp4",
       "poster": "lokasi_rise.jpg"
+    },
+    {
+      "key": "hook_condensed_blur",
+      "label": "Hook condensed + blur",
+      "seconds": 2.5,
+      "video": "hook_condensed_blur.mp4",
+      "poster": "hook_condensed_blur.jpg"
     },
     {
       "key": "behind_person",

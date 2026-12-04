@@ -29,14 +29,16 @@ const sec = z.number().finite().min(0).max(3600);
 
 export const renderStyle = z
   .object({
-    size: z.number().min(2).max(40),
+    size: z.number().min(2).max(60),
     color: color.optional(),
     bg: color.optional(),
     bg_alpha: z.number().min(0).max(1).optional(),
     stroke: color.optional(),
     stroke_width: z.number().min(0).max(1).optional(),
     bold: z.boolean().optional(),
-    font: z.enum(["poppins", "instrument-serif"]).optional(),
+    font: z.enum(["poppins", "instrument-serif", "anton"]).optional(),
+    /** Letters as outline only (Agent 0.1.48+). */
+    hollow: z.boolean().optional(),
     x: z.number().min(-1).max(1).optional(),
     y: z.number().min(-1).max(1).optional(),
     max_width: z.number().min(0.1).max(1).optional(),
@@ -99,7 +101,7 @@ export const renderSpecV1 = z
             style: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/),
             layer: z.number().int().min(0).max(9).optional(),
             /** wa_button (CTWA closer button) and rise (label rising from below) need Agent 0.1.23+. */
-            anim: z.enum(["none", "fade", "pop", "typewriter", "menu_label", "highlight", "pop_shake", "slide", "wa_button", "rise"]).optional(),
+            anim: z.enum(["none", "fade", "pop", "typewriter", "menu_label", "highlight", "pop_shake", "slide", "wa_button", "rise", "pop_blur"]).optional(),
             /**
              * anim "highlight": when each word is spoken, in seconds on the final video (from the VO word timings).
              * Without it the words light up one after another, timed by their length.

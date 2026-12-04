@@ -31,7 +31,7 @@ const textIn = z
     start: z.number().finite().min(0).max(3600),
     end: z.number().finite().min(0).max(3600),
     style: z.enum(["hook", "sub", "menu", "info", "judul"]).optional(),
-    anim: z.enum(["none", "fade", "pop", "typewriter", "highlight", "pop_shake", "slide"]).optional(),
+    anim: z.enum(["none", "fade", "pop", "typewriter", "highlight", "pop_shake", "slide", "pop_blur"]).optional(),
     /** VO word timings for a highlighted subtitle, in seconds on the final video. */
     words: z
       .array(z.object({ text: z.string().min(1).max(60), start: z.number().min(0).max(3600), end: z.number().min(0).max(3600) }).strict())
@@ -245,9 +245,11 @@ function gayaLine(teks: string, label: RegExp): string {
  * diucapkan ... kuning") and a small shake on the hook ("getar").
  */
 export function gayaAnimations(gaya: CatalogTextBlocks): {
-  hook: "pop" | "pop_shake";
+  hook: "pop" | "pop_shake" | "pop_blur";
   /** Motion standar "di belakang orang": hook texts sit under the person. */
   hookBehind: boolean;
+  /** Font the Motion standar hook needs (Hook condensed + blur: Anton), else null = Gaya teks font. */
+  hookFont: "anton" | null;
   sub: "pop" | "highlight" | "none";
   highlight: string | null;
   source: { hook: "motion" | "teks"; sub: "motion" | "teks" };
@@ -264,6 +266,7 @@ export function gayaAnimations(gaya: CatalogTextBlocks): {
   return {
     hook: hookPick ? hookPick.anim : /getar|shake/i.test(gayaLine(teks, /^\s*-?\s*hook/i)) ? "pop_shake" : "pop",
     hookBehind: hookPick ? hookPick.behind : false,
+    hookFont: hookPick?.font ?? null,
     sub,
     highlight: sub === "highlight" ? (lit ?? "#FFD640") : null,
     source: { hook: m.hook ? "motion" : "teks", sub: m.subtitle ? "motion" : "teks" },
@@ -329,6 +332,7 @@ export function buildDraftSpec(
   if ((input.texts ?? []).some((t) => t.style === "judul")) styles.judul = judulLabelStyle(gaya);
   const anims = gayaAnimations(gaya);
   if (anims.highlight && styles.sub) styles.sub.highlight = anims.highlight;
+  if (anims.hookFont && styles.hook) styles.hook.font = anims.hookFont;
   const defaultAnim = (style: string) =>
     style === "hook" ? anims.hook : style === "sub" ? anims.sub : style === "info" ? ("slide" as const) : ("pop" as const);
   const texts = (input.texts ?? []).map((t) => {
@@ -349,7 +353,7 @@ export function buildDraftSpec(
   if (anims.invalid) warnings.push(`Motion standar diabaikan: ${anims.invalid}.`);
   if (anims.source.hook === "motion" || anims.source.sub === "motion") {
     warnings.push(
-      `Motion standar dari Bank Motion Graphic: hook ${anims.hookBehind ? "di belakang orang" : anims.hook}, subtitle ${anims.sub}.`,
+      `Motion standar dari Bank Motion Graphic: hook ${anims.hookBehind ? "di belakang orang" : anims.hook}${anims.hookFont ? ` (font ${anims.hookFont}, Agent 0.1.48+; styles.hook bisa ditambah hollow:true untuk huruf outline)` : ""}, subtitle ${anims.sub}.`,
     );
   }
   if (texts.some((t) => t.behind_person)) {

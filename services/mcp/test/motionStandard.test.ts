@@ -23,6 +23,7 @@ describe("motion standar", () => {
     });
     expect(motionStandard({})).toEqual({ hook: null, subtitle: null, invalid: null });
     expect(motionStandard({ motion: "{oops" }).invalid).toMatch(/JSON/);
+    expect(motionStandard({ motion: '{"hook":"constructor"}' }).hook).toBeNull();
     expect(motionStandard({ motion: '{"hook":"panel_6m"}' })).toMatchObject({ hook: null, invalid: 'komponen tidak dikenal: hook "panel_6m"' });
   });
 
@@ -35,6 +36,12 @@ describe("motion standar", () => {
       highlight: "#FAF8B2",
       source: { hook: "motion", sub: "motion" },
     });
+  });
+
+  it("Hook condensed + blur sets Anton and pop_blur on the hook", () => {
+    const { spec } = buildDraftSpec(input, { teks, motion: '{"hook":"hook_condensed_blur"}' });
+    expect(spec.texts[0]).toMatchObject({ style: "hook", anim: "pop_blur" });
+    expect(spec.styles.hook).toMatchObject({ font: "anton" });
   });
 
   it("puts hook texts behind the person, unless the caller turns it off", () => {

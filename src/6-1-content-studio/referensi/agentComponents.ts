@@ -66,6 +66,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   { key: "subtitle_highlight", label: "Subtitle kata menyala", desc: "Kata yang lagi diucapkan berubah warna dan sedikit membesar.", role: "subtitle", since: "0.1.10" },
   { key: "hook_pop_plain", label: "Hook pop", desc: "Teks hook besar muncul dengan pop.", role: "hook", since: "0.1.10" },
   { key: "hook_pop", label: "Hook pop + getar", desc: "Teks hook besar muncul pop lalu bergetar kecil.", role: "hook", since: "0.1.10" },
+  { key: "hook_condensed_blur", label: "Hook condensed + blur", desc: "Font tinggi sempit (Anton), baris atas bisa huruf outline; muncul pop lalu keluar dengan blur.", role: "hook", since: "0.1.48" },
   { key: "judul_ketik", label: "Judul diketik", desc: "Judul muncul huruf per huruf seperti diketik.", auto: "teks judul (langkah, poin)", since: "0.1.10" },
   { key: "menu_label", label: "Label nama menu", desc: "Nama menu diketik di kotak warna, kotak memanjang dari kiri.", auto: "label nama menu", since: "0.1.10" },
   { key: "label_info", label: "Label info slide", desc: "Label info berlatar warna masuk geser dari kiri.", auto: "label info (porsi, lama masak, best seller)", since: "0.1.10" },
@@ -101,15 +102,19 @@ const has = (text: string, words: RegExp) => words.test(text.toLowerCase());
  * The Agent component a bank item needs. An explicit `komponen` on the reference document wins
  * (Claude writes it when analysing); otherwise the kind and wording decide. Null = no Agent component yet.
  */
-export function componentFor(m: Pick<RefMotion, "jenis" | "nama" | "animasi" | "deskripsi" | "cara"> & { komponen?: string }): string | null {
+export function componentFor(
+  m: Pick<RefMotion, "jenis" | "nama" | "animasi" | "deskripsi" | "cara"> & { komponen?: string; font?: RefMotion["font"] },
+): string | null {
   if (m.komponen) return BY_KEY.has(m.komponen) ? m.komponen : null;
   const t = `${m.nama} ${m.animasi} ${m.deskripsi} ${m.cara}`;
+  const fontName = m.font ? `${m.font.asli} ${m.font.mirip.join(" ")}` : "";
   switch (m.jenis) {
     case "Subtitle":
       if (has(t, /highlight|menyala|kata yang (lagi |sedang )?diucapkan|karaoke/)) return "subtitle_highlight";
       return has(t, /\bpop\b|membesar|scale/) ? "subtitle_pop" : "subtitle";
     case "Hook":
       if (has(t, /di belakang (orang|kepala|badan)|tertutup kepala|ketutup kepala/)) return "behind_person";
+      if (has(t, /blur|condensed|tinggi sempit|anton|bebas neue|outline tanpa isi/) || /anton|bebas/i.test(fontName)) return "hook_condensed_blur";
       return has(t, /getar|shake|goyang/) ? "hook_pop" : "hook_pop_plain";
     case "Label / judul":
       if (has(t, /nama menu|label menu/) && !has(t, /ketik|typewriter/)) return "menu_label";
@@ -174,7 +179,7 @@ export function componentPreview(key: string): { video: string; poster: string }
 }
 
 /** Fonts the Agent ships (synckerja-agent assets/fonts). */
-export const AGENT_FONTS = ["Poppins", "Instrument Serif"];
+export const AGENT_FONTS = ["Poppins", "Instrument Serif", "Anton"];
 
 /** Words in a motion's animation that no Agent component does yet. */
 const UNSUPPORTED_MOTION: Array<[RegExp, string]> = [
@@ -194,7 +199,13 @@ const UNSUPPORTED_MOTION: Array<[RegExp, string]> = [
  * How a reference motion differs from the nearest Agent component: a font the Agent does not ship, and animation
  * effects no component has. A rough read of Claude's description, so it can miss things; empty = nothing spotted.
  */
-export function componentGaps(m: Pick<RefMotion, "animasi" | "deskripsi" | "cara"> & { font?: RefMotion["font"] }): string[] {
+/** Effects from UNSUPPORTED_MOTION that a component does have. */
+const COMPONENT_EFFECTS: Record<string, string[]> = {
+  hook_condensed_blur: ["efek blur", "teks outline tanpa isi"],
+};
+
+export function componentGaps(m: Pick<RefMotion, "animasi" | "deskripsi" | "cara"> & { font?: RefMotion["font"] }, componentKey?: string | null): string[] {
+  const has = new Set(componentKey ? COMPONENT_EFFECTS[componentKey] ?? [] : []);
   const gaps: string[] = [];
   const f = m.font;
   if (f) {
@@ -202,7 +213,7 @@ export function componentGaps(m: Pick<RefMotion, "animasi" | "deskripsi" | "cara
     if (!ours) gaps.push(`font ${f.mirip[0] ?? f.asli} belum ada (Agent pakai ${AGENT_FONTS.join(" / ")})`);
   }
   const t = `${m.animasi} ${m.deskripsi} ${m.cara}`.toLowerCase();
-  for (const [re, label] of UNSUPPORTED_MOTION) if (re.test(t)) gaps.push(`${label} belum ada`);
+  for (const [re, label] of UNSUPPORTED_MOTION) if (re.test(t) && !has.has(label)) gaps.push(`${label} belum ada`);
   return gaps;
 }
 
