@@ -354,7 +354,7 @@ export function buildDraftSpec(
   }
   if (texts.some((t) => t.behind_person)) {
     warnings.push(
-      "Teks di belakang orang butuh Agent 0.1.45+ dengan SAM2+RVM. Shot tanpa orang: Agent 0.1.46+ menggambar teksnya di depan; kirim behind_person:false di teks itu untuk mematikan.",
+      "Teks di belakang orang butuh Agent 0.1.47+ (model SAM2+RVM diunduh otomatis). Shot tanpa orang: teksnya digambar di depan; kirim behind_person:false di teks itu untuk mematikan.",
     );
   }
   if (anims.sub === "highlight" || anims.hook === "pop_shake") {

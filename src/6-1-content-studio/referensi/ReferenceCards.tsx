@@ -260,7 +260,7 @@ export function MotionStatusBadge({ status }: { status: MotionStatus }) {
     );
   if (status.state === "setup")
     return (
-      <span className="st w" title={`Komponen ada, tapi laptop belum siap. Kurang: ${status.missing.join(", ")} (cek Self-check di tab Agent)`}>
+      <span className="st w" title={`Komponen ada, tapi laptop belum siap. Kurang: ${status.missing.join(", ")} (model diunduh otomatis saat Agent nganggur; cek Self-check di tab Agent)`}>
         ⚙ Perlu setup laptop
       </span>
     );
