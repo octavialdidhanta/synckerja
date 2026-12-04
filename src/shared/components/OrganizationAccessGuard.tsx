@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useCentralizedUserData } from "@/shared/auth/contexts/CentralizedUserDataContext";
@@ -36,20 +36,35 @@ const ONBOARDING_PATHS = new Set([
  * Must sit inside RequireAuth and before SubscriptionExpiryGuard.
  */
 export function OrganizationAccessGuard({ children }: { children?: ReactNode }) {
-  const { organizationAccessState, centralProfileHydrated, loading } = useCentralizedUserData();
+  const { user, organizationAccessState, centralProfileHydrated, loading } = useCentralizedUserData();
   const location = useLocation();
   const posSurface = shouldUsePosLoginRedirect(location.pathname);
+  /** User id that already passed this guard once; later background refreshes keep the app mounted. */
+  const passedForUserRef = useRef<string | null>(null);
 
   if (ONBOARDING_PATHS.has(location.pathname)) {
     return children ? <>{children}</> : <Outlet />;
   }
 
-  if (
+  const blocking =
     !centralProfileHydrated ||
     loading ||
     organizationAccessState === "loading" ||
-    organizationAccessState === "orphan_recovering"
-  ) {
+    organizationAccessState === "orphan_recovering";
+
+  if (!blocking && user?.id) {
+    passedForUserRef.current = user.id;
+  }
+
+  // Org switch / profile refetch: membership is still "ready", so keep the current pages
+  // mounted instead of swapping the whole app for a loading shell and remounting it.
+  const refreshingAfterReady =
+    blocking &&
+    organizationAccessState === "ready" &&
+    !!user?.id &&
+    passedForUserRef.current === user.id;
+
+  if (blocking && !refreshingAfterReady) {
     return <OrganizationAccessLoadingShell posSurface={posSurface} />;
   }
 
