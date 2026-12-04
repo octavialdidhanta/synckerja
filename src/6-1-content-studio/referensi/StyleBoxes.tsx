@@ -6,10 +6,15 @@ export function StyleBoxes({
   edit,
   setEdit,
   onSaved,
+  motion = [],
+  onOpenMotion,
 }: {
   edit: { key: string; text: string } | null;
   setEdit: (e: { key: string; text: string } | null) => void;
   onSaved: (msg: string) => void;
+  /** Motion standar per role (Bank Motion Graphic picks); null = not picked, the Gaya teks wording decides. */
+  motion?: Array<{ label: string; pick: string | null }>;
+  onOpenMotion?: () => void;
 }) {
   const style = useStyleData();
   const history = useStyleHistory();
@@ -44,6 +49,27 @@ export function StyleBoxes({
         yang dipakai.
       </div>
       {style.isPending ? <div className="loading">Memuat…</div> : null}
+      {motion.length ? (
+        <div className="blk">
+          <div className="hd">
+            <b>Motion standar</b>
+            {onOpenMotion ? (
+              <button type="button" className="mini" onClick={onOpenMotion}>
+                Ganti di Bank Motion Graphic →
+              </button>
+            ) : null}
+          </div>
+          <div>
+            {motion.map((m, i) => (
+              <span key={m.label}>
+                {i ? " · " : null}
+                {m.label}: <b>{m.pick ?? "belum dipilih"}</b>
+              </span>
+            ))}
+          </div>
+          <div className="hint2 tight">Dipakai otomatis tiap draft video. Yang belum dipilih ikut kata-kata di Gaya teks.</div>
+        </div>
+      ) : null}
       {STYLE_BOXES.map(({ key, label }) => {
         const editing = edit?.key === key;
         const parsed = styleLines(body(key));

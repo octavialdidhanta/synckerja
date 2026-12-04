@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { LocationItem, MenuItem } from "../library/libraryData";
 import type { ShotJob } from "../shots/shotData";
-import { componentGaps, componentPreview, type MotionStatus } from "./agentComponents";
+import { componentGaps, componentPreview, MOTION_ROLES, type AgentComponent, type MotionPicks, type MotionStatus } from "./agentComponents";
 import { fmtT, type RefBeat, type RefMotion, type Reference } from "./referenceData";
 
 export function BeatCard({
@@ -115,8 +115,11 @@ export function MotionCard({
   sample,
   showSource,
   status,
+  picks,
+  saving,
   onLoop,
   onStandard,
+  onComponentStandard,
 }: {
   reference: Reference;
   motion: RefMotion;
@@ -124,8 +127,13 @@ export function MotionCard({
   sample?: string;
   showSource: boolean;
   status: MotionStatus;
+  picks?: MotionPicks;
+  saving?: boolean;
   onLoop: () => void;
+  /** No Agent component yet: Gaya teks line + "Bikin komponen" task. */
   onStandard: () => void;
+  /** Make the nearest Hook / Subtitle component the Motion standar. */
+  onComponentStandard?: (c: AgentComponent) => void;
 }) {
   const f = x.font;
   const nearest = status.state === "belum" ? null : status.component;
@@ -198,14 +206,41 @@ export function MotionCard({
               <b>Buat brand ini:</b> {x.sate}
             </div>
             <div style={{ marginTop: 6 }}>
-              <button type="button" className="mini" onClick={onStandard}>
-                {nearest ? "★ Jadiin standar" : "🛠 Jadiin standar + bikin komponen"}
-              </button>
+              <StandardAction nearest={nearest} picks={picks} saving={saving} onStandard={onStandard} onComponentStandard={onComponentStandard} />
             </div>
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function StandardAction({
+  nearest,
+  picks,
+  saving,
+  onStandard,
+  onComponentStandard,
+}: {
+  nearest: AgentComponent | null;
+  picks?: MotionPicks;
+  saving?: boolean;
+  onStandard: () => void;
+  onComponentStandard?: (c: AgentComponent) => void;
+}) {
+  if (!nearest)
+    return (
+      <button type="button" className="mini" onClick={onStandard}>
+        🛠 Jadiin standar + bikin komponen
+      </button>
+    );
+  const role = MOTION_ROLES.find((r) => r.role === nearest.role);
+  if (!role) return <span className="hint2 inl">Otomatis dipakai untuk {nearest.auto}.</span>;
+  if (picks?.[role.role] === nearest.key) return <span className="st ok">✓ Standar {role.label}</span>;
+  return (
+    <button type="button" className="mini" disabled={saving || !onComponentStandard} onClick={() => onComponentStandard?.(nearest)}>
+      ★ Jadiin standar {role.label}: {nearest.label}
+    </button>
   );
 }
 

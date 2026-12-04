@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareVersion, componentFor, componentGaps, componentTaskTitle, motionStatus, newestAgentVersion } from "./agentComponents";
+import { compareVersion, componentFor, componentGaps, componentTaskTitle, motionStatus, newestAgentVersion, parseMotionPicks } from "./agentComponents";
 
 const m = (jenis: string, nama: string, animasi = "", extra: { komponen?: string; deskripsi?: string; cara?: string } = {}) => ({
   jenis,
@@ -34,6 +34,20 @@ describe("componentFor", () => {
   it("lets an explicit komponen win, and ignores an unknown one", () => {
     expect(componentFor(m("Lainnya", "Tombol chat", "", { komponen: "wa_button" }))).toBe("wa_button");
     expect(componentFor(m("Subtitle", "x", "", { komponen: "counter_angka" }))).toBeNull();
+  });
+
+  it("picks the hook and subtitle variants from the wording", () => {
+    expect(componentFor(m("Hook", "STOP THE HOOK!", "Muncul cepat, pop/scale, lalu blur keluar."))).toBe("hook_pop_plain");
+    expect(componentFor(m("Hook", "Hook getar", "pop lalu getar kecil"))).toBe("hook_pop");
+    expect(componentFor(m("Hook", "HOOK besar", "", { deskripsi: "Huruf di belakang kepala kreator." }))).toBe("behind_person");
+    expect(componentFor(m("Subtitle", "Subtitle pop", "tiap frasa pop"))).toBe("subtitle_pop");
+  });
+
+  it("reads the Motion standar picks and drops what does not fit the role", () => {
+    expect(parseMotionPicks('{"hook":"behind_person","subtitle":"subtitle_highlight"}')).toEqual({ hook: "behind_person", subtitle: "subtitle_highlight" });
+    expect(parseMotionPicks('{"hook":"subtitle","subtitle":"panel"}')).toEqual({});
+    expect(parseMotionPicks("{oops")).toEqual({});
+    expect(parseMotionPicks(undefined)).toEqual({});
   });
 
   it("spots the highlighted-word subtitle", () => {

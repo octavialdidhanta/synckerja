@@ -9,6 +9,7 @@ import { CTA_AGENT_VERSION, ctaStyles, ctaTexts, ctaWaInput } from "./ctaWa";
 import type { McpAuthContext } from "../../authz/context";
 import type { CatalogTextBlocks } from "../../db/catalog";
 import { renderSpecV1, specDuration, type RenderSpecV1 } from "./renderSpec";
+import { HOOK_MOTIONS, motionStandard, SUBTITLE_MOTIONS } from "./motionStandard";
 import { checkSpec, footageFindings, referenceFindings } from "./specChecks";
 import { autoShots } from "./autoShots";
 import { buildVoTimeline, type VoRowIn, type VoWord } from "./voTimeline";
@@ -239,23 +240,34 @@ function gayaLine(teks: string, label: RegExp): string {
 }
 
 /**
- * What the Gaya baku teks box asks the Agent to animate: the spoken word lit in the subtitle ("kata yang lagi
+ * What the Agent animates on the hook and the subtitle. The Motion standar picked in Bank Motion Graphic (Gaya baku
+ * "motion") wins; without it the Gaya baku teks wording decides: the spoken word lit in the subtitle ("kata yang lagi
  * diucapkan ... kuning") and a small shake on the hook ("getar").
  */
 export function gayaAnimations(gaya: CatalogTextBlocks): {
   hook: "pop" | "pop_shake";
+  /** Motion standar "di belakang orang": hook texts sit under the person. */
+  hookBehind: boolean;
   sub: "pop" | "highlight" | "none";
   highlight: string | null;
+  source: { hook: "motion" | "teks"; sub: "motion" | "teks" };
+  invalid: string | null;
 } {
   const teks = gaya.teks ?? "";
   const subLine = subtitleLine(teks);
   const spoken = /(diucapkan|diucapin|diomongin|spoken)/i.test(subLine);
   const cut = /tanpa animasi|langsung ganti/i.test(subLine);
   const lit = extractHexColors(subLine).find((h) => h !== "#FFFFFF" && h !== "#000000") ?? null;
+  const m = motionStandard(gaya);
+  const hookPick = m.hook ? HOOK_MOTIONS[m.hook] : null;
+  const sub = m.subtitle ? SUBTITLE_MOTIONS[m.subtitle] : spoken ? "highlight" : cut ? "none" : "pop";
   return {
-    hook: /getar|shake/i.test(gayaLine(teks, /^\s*-?\s*hook/i)) ? "pop_shake" : "pop",
-    sub: spoken ? "highlight" : cut ? "none" : "pop",
-    highlight: spoken ? (lit ?? "#FFD640") : null,
+    hook: hookPick ? hookPick.anim : /getar|shake/i.test(gayaLine(teks, /^\s*-?\s*hook/i)) ? "pop_shake" : "pop",
+    hookBehind: hookPick ? hookPick.behind : false,
+    sub,
+    highlight: sub === "highlight" ? (lit ?? "#FFD640") : null,
+    source: { hook: m.hook ? "motion" : "teks", sub: m.subtitle ? "motion" : "teks" },
+    invalid: m.invalid,
   };
 }
 
@@ -330,9 +342,21 @@ export function buildDraftSpec(
       style,
       anim: menu ? ("menu_label" as const) : (t.anim ?? defaultAnim(style)),
       ...(t.words?.length ? { words: t.words } : {}),
-      ...(t.behind_person ? { behind_person: true as const } : {}),
+      // Motion standar "di belakang orang" puts hook texts under the person unless the caller says false.
+      ...((t.behind_person ?? (style === "hook" && anims.hookBehind)) ? { behind_person: true as const } : {}),
     };
   });
+  if (anims.invalid) warnings.push(`Motion standar diabaikan: ${anims.invalid}.`);
+  if (anims.source.hook === "motion" || anims.source.sub === "motion") {
+    warnings.push(
+      `Motion standar dari Bank Motion Graphic: hook ${anims.hookBehind ? "di belakang orang" : anims.hook}, subtitle ${anims.sub}.`,
+    );
+  }
+  if (texts.some((t) => t.behind_person)) {
+    warnings.push(
+      "Teks di belakang orang butuh Agent 0.1.45+ dengan SAM2+RVM. Shot tanpa orang: Agent 0.1.46+ menggambar teksnya di depan; kirim behind_person:false di teks itu untuk mematikan.",
+    );
+  }
   if (anims.sub === "highlight" || anims.hook === "pop_shake") {
     warnings.push(
       `Animasi dari Gaya teks: hook ${anims.hook}, subtitle ${anims.sub}${anims.highlight ? ` (${anims.highlight})` : ""}. Butuh Agent v0.1.10 atau lebih baru.`,

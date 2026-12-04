@@ -12,10 +12,41 @@ export interface AgentComponent {
   label: string;
   /** One line on what it does, shown in the Bank Motion Graphic library. */
   desc: string;
+  /** Role it can be the brand's Motion standar for (one pick per role); null = used automatically by its element. */
+  role?: MotionRole;
+  /** For components without a role: when the draft uses it. */
+  auto?: string;
   /** First Agent version that renders it. */
   since: string;
   /** Selfcheck tools (agent_devices.tools keys) the laptop needs for it. Defaults to RENDER_TOOLS. */
   needs?: string[];
+}
+
+/** Roles the brand picks one Motion standar for (Bank Motion Graphic → Jadiin standar). */
+export type MotionRole = "hook" | "subtitle";
+export const MOTION_ROLES: Array<{ role: MotionRole; label: string }> = [
+  { role: "hook", label: "Hook" },
+  { role: "subtitle", label: "Subtitle" },
+];
+/** Gaya baku key holding the picks as JSON, read by the MCP render draft (services/mcp/src/tools/render/motionStandard.ts). */
+export const MOTION_STYLE_KEY = "motion";
+export type MotionPicks = Partial<Record<MotionRole, string>>;
+
+/** The picks stored in Gaya baku "motion"; unknown keys and components are dropped. */
+export function parseMotionPicks(body: string | null | undefined): MotionPicks {
+  if (!body?.trim()) return {};
+  try {
+    const doc = JSON.parse(body) as unknown;
+    if (!doc || typeof doc !== "object" || Array.isArray(doc)) return {};
+    const out: MotionPicks = {};
+    for (const { role } of MOTION_ROLES) {
+      const key = (doc as Record<string, unknown>)[role];
+      if (typeof key === "string" && BY_KEY.get(key)?.role === role) out[role] = key;
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 /** Tools every render needs, as the Agent's selfcheck names them (FEATURES["render video"]). */
@@ -30,17 +61,19 @@ export interface Laptop {
 }
 
 export const AGENT_COMPONENTS: AgentComponent[] = [
-  { key: "subtitle", label: "Subtitle per frasa", desc: "Teks VO berganti per frasa di bawah, tanpa animasi.", since: "0.1.10" },
-  { key: "subtitle_highlight", label: "Subtitle kata menyala", desc: "Kata yang lagi diucapkan berubah warna dan sedikit membesar.", since: "0.1.10" },
-  { key: "hook_pop", label: "Hook pop / getar", desc: "Teks hook besar muncul pop lalu bergetar kecil.", since: "0.1.10" },
-  { key: "judul_ketik", label: "Judul diketik", desc: "Judul muncul huruf per huruf seperti diketik.", since: "0.1.10" },
-  { key: "menu_label", label: "Label nama menu", desc: "Nama menu diketik di kotak warna, kotak memanjang dari kiri.", since: "0.1.10" },
-  { key: "label_info", label: "Label info slide", desc: "Label info berlatar warna masuk geser dari kiri.", since: "0.1.10" },
-  { key: "teks_fade", label: "Teks fade / pop", desc: "Teks biasa yang muncul memudar atau pop.", since: "0.1.10" },
-  { key: "halftone", label: "Transisi halftone", desc: "Penutup: gambar jadi titik-titik cetak lalu putih (bisa dengan logo).", since: "0.1.10" },
-  { key: "wa_button", label: "Tombol WhatsApp", desc: "Tombol chat hijau pop lalu berdenyut pelan.", since: "0.1.23" },
-  { key: "lokasi_rise", label: "Label lokasi naik", desc: "Label lokasi naik dari bawah sambil muncul.", since: "0.1.23" },
-  { key: "behind_person", label: "Teks di belakang orang", desc: "Teks besar di belakang orang: kepala/badan menutupi sebagian huruf.", since: "0.1.45", needs: [...RENDER_TOOLS, ...MATTING_TOOLS] },
+  { key: "subtitle", label: "Subtitle per frasa", desc: "Teks VO berganti per frasa di bawah, tanpa animasi.", role: "subtitle", since: "0.1.10" },
+  { key: "subtitle_pop", label: "Subtitle pop", desc: "Tiap frasa subtitle muncul dengan pop kecil.", role: "subtitle", since: "0.1.10" },
+  { key: "subtitle_highlight", label: "Subtitle kata menyala", desc: "Kata yang lagi diucapkan berubah warna dan sedikit membesar.", role: "subtitle", since: "0.1.10" },
+  { key: "hook_pop_plain", label: "Hook pop", desc: "Teks hook besar muncul dengan pop.", role: "hook", since: "0.1.10" },
+  { key: "hook_pop", label: "Hook pop + getar", desc: "Teks hook besar muncul pop lalu bergetar kecil.", role: "hook", since: "0.1.10" },
+  { key: "judul_ketik", label: "Judul diketik", desc: "Judul muncul huruf per huruf seperti diketik.", auto: "teks judul (langkah, poin)", since: "0.1.10" },
+  { key: "menu_label", label: "Label nama menu", desc: "Nama menu diketik di kotak warna, kotak memanjang dari kiri.", auto: "label nama menu", since: "0.1.10" },
+  { key: "label_info", label: "Label info slide", desc: "Label info berlatar warna masuk geser dari kiri.", auto: "label info (porsi, lama masak, best seller)", since: "0.1.10" },
+  { key: "teks_fade", label: "Teks fade / pop", desc: "Teks biasa yang muncul memudar atau pop.", auto: "teks lain yang diminta muncul memudar atau pop", since: "0.1.10" },
+  { key: "halftone", label: "Transisi halftone", desc: "Penutup: gambar jadi titik-titik cetak lalu putih (bisa dengan logo).", auto: "video yang diminta pakai penutup halftone", since: "0.1.10" },
+  { key: "wa_button", label: "Tombol WhatsApp", desc: "Tombol chat hijau pop lalu berdenyut pelan.", auto: "iklan klik-ke-WhatsApp (penutup CTA)", since: "0.1.23" },
+  { key: "lokasi_rise", label: "Label lokasi naik", desc: "Label lokasi naik dari bawah sambil muncul.", auto: "label lokasi di penutup CTA WhatsApp", since: "0.1.23" },
+  { key: "behind_person", label: "Hook di belakang orang", desc: "Teks hook besar di belakang orang: kepala/badan menutupi sebagian huruf. Shot tanpa orang: teksnya di depan.", role: "hook", since: "0.1.45", needs: [...RENDER_TOOLS, ...MATTING_TOOLS] },
 ];
 
 const BY_KEY = new Map(AGENT_COMPONENTS.map((c) => [c.key, c]));
@@ -73,9 +106,11 @@ export function componentFor(m: Pick<RefMotion, "jenis" | "nama" | "animasi" | "
   const t = `${m.nama} ${m.animasi} ${m.deskripsi} ${m.cara}`;
   switch (m.jenis) {
     case "Subtitle":
-      return has(t, /highlight|menyala|kata yang (lagi |sedang )?diucapkan|karaoke/) ? "subtitle_highlight" : "subtitle";
+      if (has(t, /highlight|menyala|kata yang (lagi |sedang )?diucapkan|karaoke/)) return "subtitle_highlight";
+      return has(t, /\bpop\b|membesar|scale/) ? "subtitle_pop" : "subtitle";
     case "Hook":
-      return "hook_pop";
+      if (has(t, /di belakang (orang|kepala|badan)|tertutup kepala|ketutup kepala/)) return "behind_person";
+      return has(t, /getar|shake|goyang/) ? "hook_pop" : "hook_pop_plain";
     case "Label / judul":
       if (has(t, /nama menu|label menu/) && !has(t, /ketik|typewriter/)) return "menu_label";
       if (has(t, /ketik|typewriter/)) return "judul_ketik";
@@ -136,11 +171,6 @@ export function agentComponent(key: string | null | undefined): AgentComponent |
 export function componentPreview(key: string): { video: string; poster: string } {
   const base = `${import.meta.env.BASE_URL ?? "/"}agent-previews/${key}`;
   return { video: `${base}.mp4`, poster: `${base}.jpg` };
-}
-
-/** Gaya teks line that makes a library component the standard. */
-export function componentStandardLine(c: AgentComponent): string {
-  return `- Motion standar: ${c.label} (komponen Agent "${c.key}"). ${c.desc}`;
 }
 
 /** Fonts the Agent ships (synckerja-agent assets/fonts). */
