@@ -6,7 +6,17 @@ import { splitJobs, type ShotJob } from "../shots/shotData";
 import { useShotData } from "../shots/useShotData";
 import { useShotSave } from "../shots/useShotSave";
 import { BeatCard, MotionCard } from "./ReferenceCards";
-import { componentStandardLine, componentTaskDescription, componentTaskTitle, motionStatus, type AgentComponent, type Laptop } from "./agentComponents";
+import {
+  agentComponent,
+  componentTaskDescription,
+  componentTaskTitle,
+  MOTION_ROLES,
+  MOTION_STYLE_KEY,
+  motionStatus,
+  parseMotionPicks,
+  type AgentComponent,
+  type Laptop,
+} from "./agentComponents";
 import { useAgentDevices } from "../agent/useAgentData";
 import { supabase } from "@/shared/lib/supabaseClient";
 import { useOrgBootstrapPending } from "@/shared/auth/hooks/useOrgBootstrapPending";
@@ -42,6 +52,7 @@ export function ReferenceTab({ headLeft }: Props) {
   const style = useStyleData();
   const { save: saveStyle, saving: styleSaving } = useStyleSave();
   const teks = style.data?.find((s) => s.field_key === "teks")?.body ?? "";
+  const motionPicks = parseMotionPicks(style.data?.find((s) => s.field_key === MOTION_STYLE_KEY)?.body);
   const pinnedTone = parseToneBody(style.data?.find((s) => s.field_key === "tone")?.body ?? "");
   const { saveJob } = useShotSave();
   const refs = useMemo(() => data.data?.refs ?? [], [data.data]);
@@ -218,13 +229,10 @@ export function ReferenceTab({ headLeft }: Props) {
     }
   };
 
+  /** A reference motion with no Agent component: its line goes into Gaya teks and a "Bikin komponen" task is made. */
   const makeStandard = async (r: Reference, m: RefMotion) => {
     setSel({ kind: "gaya" });
     setStyleEdit({ key: "teks", text: `${teks}\n${standardLine(r, m)}` });
-    if (motionStatus(m, laptops).state !== "belum") {
-      flash("Baris baru ditambah di Gaya teks. Hapus baris lama yang bentrok, lalu Simpan");
-      return;
-    }
     const task = await openComponentTask(r, m);
     flash(
       task === "dibuat"
@@ -235,10 +243,21 @@ export function ReferenceTab({ headLeft }: Props) {
     );
   };
 
-  const makeComponentStandard = (c: AgentComponent) => {
-    setSel({ kind: "gaya" });
-    setStyleEdit({ key: "teks", text: `${teks}\n${componentStandardLine(c)}` });
-    flash("Baris baru ditambah di Gaya teks. Hapus baris lama yang bentrok, lalu Simpan");
+  /** Makes a Hook / Subtitle component the brand's Motion standar (Gaya baku "motion", read by the render draft). */
+  const makeComponentStandard = async (c: AgentComponent) => {
+    if (!c.role) return;
+    const role = MOTION_ROLES.find((x) => x.role === c.role)!;
+    const before = agentComponent(motionPicks[c.role]);
+    try {
+      const res = await saveStyle(MOTION_STYLE_KEY, JSON.stringify({ ...motionPicks, [c.role]: c.key }));
+      flash(
+        res === "saved"
+          ? `Standar ${role.label}: ${c.label}${before ? ` (sebelumnya ${before.label})` : ""}. Video berikutnya otomatis pakai ini.`
+          : "Motion standar barusan diubah di tempat lain. Udah dimuat ulang, cek lalu pilih lagi.",
+      );
+    } catch {
+      flash("Gagal simpan Motion standar. Cek koneksi, lalu coba lagi.");
+    }
   };
 
   const beatCard = (r: Reference, x: RefBeat, inBank: boolean) => (
@@ -269,7 +288,10 @@ export function ReferenceTab({ headLeft }: Props) {
       showSource={inBank}
       status={motionStatus(x, laptops)}
       onLoop={() => openRef(r, { t: x.a, loop: [x.a, x.b], key: Date.now() })}
+      picks={motionPicks}
+      saving={styleSaving}
       onStandard={() => void makeStandard(r, x)}
+      onComponentStandard={(c) => void makeComponentStandard(c)}
     />
   );
 
@@ -355,7 +377,13 @@ export function ReferenceTab({ headLeft }: Props) {
         </div>
         <div className="pmr">
           {sel.kind === "gaya" ? (
-            <StyleBoxes edit={styleEdit} setEdit={setStyleEdit} onSaved={flash} />
+            <StyleBoxes
+              edit={styleEdit}
+              setEdit={setStyleEdit}
+              onSaved={flash}
+              motion={MOTION_ROLES.map(({ role, label }) => ({ label, pick: agentComponent(motionPicks[role])?.label ?? null }))}
+              onOpenMotion={() => setSel({ kind: "mg" })}
+            />
           ) : sel.kind === "bank" ? (
             <>
               <h2>★ Bank Visual</h2>
@@ -378,7 +406,14 @@ export function ReferenceTab({ headLeft }: Props) {
                 ))}
             </>
           ) : sel.kind === "mg" ? (
-            <MotionBank laptops={laptops} all={allMg} onStandard={makeComponentStandard} card={(r, x) => motionCard(r, x, true)} />
+            <MotionBank
+              laptops={laptops}
+              all={allMg}
+              picks={motionPicks}
+              saving={styleSaving}
+              onStandard={(c) => void makeComponentStandard(c)}
+              card={(r, x) => motionCard(r, x, true)}
+            />
           ) : sel.kind === "new" ? (
             <>
               <h2>{sel.file}</h2>

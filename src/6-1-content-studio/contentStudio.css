@@ -378,6 +378,8 @@
 .ck .ref .mgc .anim{margin-top:3px;font-size:12.5px}.ck .ref .mgc .fnt{margin-top:5px;font-size:12.5px}
 .ck .ref .mgc .sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line);vertical-align:-2px;margin-left:4px}
 .ck .ref .bt.lib{grid-template-columns:120px minmax(0,1fr)}
+.ck .ref .bt.lib.std{border-color:hsl(142 60% 40%);box-shadow:0 0 0 1px hsl(142 60% 40%)}
+.ck .ref .std-tag{margin-left:4px}
 .ck .ref .bt>video.pv{width:120px;aspect-ratio:9/16;height:auto;display:block;object-fit:cover;background:var(--media)}
 .ck .ref .mgc .smp{width:84px;height:150px;object-fit:cover;border-radius:7px;flex:none;background:var(--media);cursor:zoom-in}
 .ck .ref .mgf{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}

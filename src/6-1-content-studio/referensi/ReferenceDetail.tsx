@@ -8,7 +8,9 @@ import {
   componentStatus,
   type AgentComponent,
   type Laptop,
+  type MotionPicks,
   type MotionStatus,
+  MOTION_ROLES,
 } from "./agentComponents";
 import { MotionStatusBadge } from "./ReferenceCards";
 import { fmtT, type RefBeat, type RefMotion, type Reference } from "./referenceData";
@@ -319,11 +321,15 @@ export function RefDetail({
 export function MotionBank({
   laptops,
   all,
+  picks,
+  saving,
   onStandard,
   card,
 }: {
   laptops: Laptop[];
   all: Array<{ r: Reference; x: RefMotion }>;
+  picks: MotionPicks;
+  saving: boolean;
   onStandard: (c: AgentComponent) => void;
   card: (r: Reference, x: RefMotion) => React.ReactNode;
 }) {
@@ -334,16 +340,36 @@ export function MotionBank({
     if (key && agentComponent(key)) usedBy.set(key, (usedBy.get(key) ?? 0) + 1);
     else backlog.push(o);
   }
+  const cardOf = (c: AgentComponent) => (
+    <ComponentCard
+      key={c.key}
+      component={c}
+      status={componentStatus(c, laptops)}
+      used={usedBy.get(c.key) ?? 0}
+      isStandard={Boolean(c.role && picks[c.role] === c.key)}
+      saving={saving}
+      onStandard={() => onStandard(c)}
+    />
+  );
   return (
     <>
       <h2>★ Bank Motion Graphic</h2>
       <div className="sub">
         Komponen yang beneran bisa dirender Synckerja Agent. Videonya hasil render Agent sendiri, jadi begini persis yang keluar
-        di MP4. <b>Jadiin standar</b> = masuk ke Gaya baku.
+        di MP4. Pilih satu <b>standar</b> untuk Hook dan Subtitle; draft video berikutnya otomatis pakai itu.
       </div>
-      {AGENT_COMPONENTS.map((c) => (
-        <ComponentCard key={c.key} component={c} status={componentStatus(c, laptops)} used={usedBy.get(c.key) ?? 0} onStandard={() => onStandard(c)} />
+      {MOTION_ROLES.map(({ role, label }) => (
+        <div key={role}>
+          <div className="gt" style={{ marginTop: 14 }}>
+            {label}: pilih satu standar
+          </div>
+          {AGENT_COMPONENTS.filter((c) => c.role === role).map(cardOf)}
+        </div>
       ))}
+      <div className="gt" style={{ marginTop: 18 }}>
+        Otomatis dipakai sesuai elemennya
+      </div>
+      {AGENT_COMPONENTS.filter((c) => !c.role).map(cardOf)}
       <div className="gt" style={{ marginTop: 18 }}>
         Dari referensi, belum ada komponennya ({backlog.length})
       </div>
@@ -357,25 +383,37 @@ function ComponentCard({
   component: c,
   status,
   used,
+  isStandard,
+  saving,
   onStandard,
 }: {
   component: AgentComponent;
   status: MotionStatus;
   used: number;
+  isStandard: boolean;
+  saving: boolean;
   onStandard: () => void;
 }) {
   const pv = componentPreview(c.key);
+  const role = MOTION_ROLES.find((x) => x.role === c.role);
   return (
-    <div className="bt mgc lib">
+    <div className={"bt mgc lib" + (isStandard ? " std" : "")}>
       <video className="pv" src={pv.video} poster={pv.poster} autoPlay muted loop playsInline preload="metadata" />
       <div style={{ flex: 1, minWidth: 0 }}>
         <b>{c.label}</b> <MotionStatusBadge status={status} />
+        {isStandard && role ? <span className="st ok std-tag">✓ Standar {role.label}</span> : null}
         <div style={{ marginTop: 2 }}>{c.desc}</div>
         <div className="hint2 tight">{used ? `Mirip ${used} motion di referensi.` : "Belum ada referensi yang mirip."}</div>
         <div style={{ marginTop: 6 }}>
-          <button type="button" className="mini" onClick={onStandard}>
-            ★ Jadiin standar
-          </button>
+          {role ? (
+            isStandard ? null : (
+              <button type="button" className="mini" disabled={saving} onClick={onStandard}>
+                ★ Jadiin standar {role.label}
+              </button>
+            )
+          ) : (
+            <span className="hint2 inl">Otomatis dipakai untuk {c.auto}.</span>
+          )}
         </div>
       </div>
     </div>

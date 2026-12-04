@@ -312,26 +312,25 @@ describe("ReferenceTab", () => {
     expect(screen.getAllByText(/Belum ada job aktif di Shot List/).length).toBeGreaterThan(0);
   });
 
-  it("Bank Motion Graphic lists the Agent components; Jadiin standar puts one in Gaya teks", async () => {
+  it("Gaya baku shows the Motion standar and links to Bank Motion Graphic", () => {
+    renderTab();
+    expect(screen.getByText("Motion standar")).toBeTruthy();
+    expect(screen.getAllByText("belum dipilih")).toHaveLength(2);
+    fireEvent.click(screen.getByText("Ganti di Bank Motion Graphic →"));
+    expect(screen.getByText("Hook: pilih satu standar")).toBeTruthy();
+  });
+
+  it("Bank Motion Graphic: Jadiin standar saves the pick per role, and Gaya baku shows it", async () => {
     renderTab();
     fireEvent.click(screen.getByText("★ Bank Motion Graphic"));
     expect(screen.getByText("Subtitle per frasa")).toBeTruthy();
     expect(screen.getByText("Mirip 1 motion di referensi.")).toBeTruthy();
-    fireEvent.click(screen.getAllByText("★ Jadiin standar")[0]!);
-    const fields = screen.getAllByLabelText(/Aturan \d+/) as HTMLTextAreaElement[];
-    expect(fields.map((field) => field.value)).toEqual([
-      "Hook kuning",
-      'Motion standar: Subtitle per frasa (komponen Agent "subtitle"). Teks VO berganti per frasa di bawah, tanpa animasi.',
-    ]);
+    expect(screen.getByText(/Otomatis dipakai untuk label nama menu/)).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByText("Simpan"));
+      fireEvent.click(screen.getAllByText("★ Jadiin standar Subtitle")[1]!);
     });
-    expect(styleSaves).toEqual([
-      {
-        key: "teks",
-        body: '- Hook kuning\n- Motion standar: Subtitle per frasa (komponen Agent "subtitle"). Teks VO berganti per frasa di bawah, tanpa animasi.',
-      },
-    ]);
+    expect(styleSaves).toEqual([{ key: "motion", body: '{"subtitle":"subtitle_pop"}' }]);
+    expect(screen.getAllByText(/Standar Subtitle: Subtitle pop/).length).toBeGreaterThan(0);
   });
 
   it("shows a box's older versions and restores one into the editor before saving", async () => {
