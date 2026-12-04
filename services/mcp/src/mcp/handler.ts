@@ -1178,13 +1178,20 @@ async function lookupRenderFootage(
   deps: HandlerDeps,
   ctx: McpAuthContext,
   fileKey: string,
-): Promise<{ duration_seconds: number | null; scene_starts: number[] } | null> {
+): Promise<{ duration_seconds: number | null; scene_starts: number[]; scenes: Array<{ start: number; end: number; kind: string | null }> } | null> {
   try {
     const clip = await deps.getFootage(ctx, fileKey);
     const starts = (clip.scenes ?? [])
       .map((sc) => Number(sc.start_seconds))
       .filter((t) => Number.isFinite(t) && t > 0);
-    return { duration_seconds: clip.duration_seconds, scene_starts: [...new Set(starts)].sort((a, b) => a - b) };
+    const scenes = (clip.scenes ?? [])
+      .map((sc) => ({
+        start: Number(sc.start_seconds),
+        end: Number(sc.end_seconds),
+        kind: sc.scene_kind || null,
+      }))
+      .filter((sc) => Number.isFinite(sc.start) && Number.isFinite(sc.end));
+    return { duration_seconds: clip.duration_seconds, scene_starts: [...new Set(starts)].sort((a, b) => a - b), scenes };
   } catch (error) {
     if (error instanceof Error && /not_found/.test(error.message)) return null;
     throw error;
