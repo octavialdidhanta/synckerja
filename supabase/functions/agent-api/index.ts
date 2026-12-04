@@ -16,6 +16,11 @@ import {
   sha256Hex,
   AGENT_MIN_VERSION,
   versionOlderThan,
+  MODELS_BUCKET,
+  MODELS_PREFIX,
+  modelPublishers,
+  parseModelPublish,
+  type ModelFile,
 } from "./logic.ts";
 import { AgentReleaseError, latestAgentRelease } from "../_shared/agentRelease.ts";
 
@@ -29,6 +34,9 @@ import { AgentReleaseError, latestAgentRelease } from "../_shared/agentRelease.t
  *   GET  /v1/whoami      → organization, scopes, token expiry
  *   POST /v1/heartbeat   → { device_name, agent_version, platform, tools, last_error } + X-Agent-Device: <uuid>
  *   GET  /v1/release     → { version, zip_url } latest Agent release; zip_url is GitHub's pre-signed link (minutes)
+ *   GET  /v1/models      → { manifest | null, urls, can_publish } person-matte models (SAM 2 + RVM), signed part URLs (1 h)
+ *   POST /v1/models/publish-start { files: [{ name, size, sha256 }] } → signed upload URLs per part (AGENT_MODEL_PUBLISHERS only)
+ *   POST /v1/models/publish-done  { files }   → checks every part's size, then writes the manifest
  *   Work routes answer 426 update_required when X-Agent-Version is below AGENT_MIN_VERSION.
  *   The floor is 0.0.0 until a self-updating release is installed, so current laptops are not rejected.
  *
@@ -188,6 +196,68 @@ Deno.serve(async (req) => {
         }
         throw e;
       }
+    }
+
+    // Person-matte models (teks di belakang orang): download for every laptop, publish only from an owner laptop.
+    if (req.method === "GET" && path === "/v1/models") {
+      const canPublish = modelPublishers(Deno.env.get("AGENT_MODEL_PUBLISHERS")).has(ctx.organizationId.toLowerCase());
+      const { data: blob } = await admin.storage.from(MODELS_BUCKET).download(`${MODELS_PREFIX}/manifest.json`);
+      if (!blob) return json({ ok: true, manifest: null, can_publish: canPublish });
+      const manifest = JSON.parse(await blob.text()) as { version: string; files: ModelFile[] };
+      const paths = manifest.files.flatMap((f) => f.parts.map((p) => p.path));
+      const { data: signed, error: sErr } = await admin.storage.from(MODELS_BUCKET).createSignedUrls(paths, 3600);
+      if (sErr || !signed) {
+        console.error("models sign", sErr?.message);
+        return fail(500, "internal_error", "Gagal siapkan unduhan model.");
+      }
+      const urls: Record<string, string> = {};
+      for (const s of signed) if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
+      return json({ ok: true, manifest, urls, can_publish: canPublish });
+    }
+
+    if (req.method === "POST" && (path === "/v1/models/publish-start" || path === "/v1/models/publish-done")) {
+      if (!modelPublishers(Deno.env.get("AGENT_MODEL_PUBLISHERS")).has(ctx.organizationId.toLowerCase())) {
+        return fail(403, "forbidden", "Organisasi ini tidak boleh menerbitkan model.");
+      }
+      let body: unknown;
+      try {
+        body = await req.json();
+      } catch {
+        return fail(400, "invalid_json", "Body harus JSON.");
+      }
+      const files = parseModelPublish(body);
+      if (!files) return fail(400, "invalid_input", "files harus berisi kelima file model dengan size dan sha256.");
+
+      if (path === "/v1/models/publish-start") {
+        const uploads: Array<{ path: string; size: number; upload_url: string }> = [];
+        for (const f of files) {
+          for (const p of f.parts) {
+            const { data: up, error: uErr } = await admin.storage.from(MODELS_BUCKET).createSignedUploadUrl(p.path, { upsert: true });
+            if (uErr || !up) {
+              console.error("models upload sign", uErr?.message);
+              return fail(500, "internal_error", "Gagal siapkan unggahan model.");
+            }
+            uploads.push({ path: p.path, size: p.size, upload_url: up.signedUrl });
+          }
+        }
+        return json({ ok: true, uploads });
+      }
+
+      // publish-done: every part must be in storage with its size before the manifest makes it visible.
+      for (const f of files) {
+        const dir = f.name.includes("/") ? `${MODELS_PREFIX}/${f.name.slice(0, f.name.lastIndexOf("/"))}` : MODELS_PREFIX;
+        const { data: listed, error: lErr } = await admin.storage.from(MODELS_BUCKET).list(dir, { limit: 1000 });
+        if (lErr) return fail(500, "internal_error", "Gagal cek unggahan model.");
+        const sizes = new Map((listed ?? []).map((o) => [`${dir}/${o.name}`, Number((o.metadata as { size?: number } | null)?.size ?? -1)]));
+        const bad = f.parts.find((p) => sizes.get(p.path) !== p.size);
+        if (bad) return fail(409, "incomplete_upload", `Bagian ${bad.path} belum lengkap.`);
+      }
+      const manifest = { version: MODELS_PREFIX, published_at: new Date().toISOString(), files };
+      const { error: mErr } = await admin.storage
+        .from(MODELS_BUCKET)
+        .upload(`${MODELS_PREFIX}/manifest.json`, new Blob([JSON.stringify(manifest)], { type: "application/json" }), { upsert: true });
+      if (mErr) return fail(500, "internal_error", "Gagal simpan manifest model.");
+      return json({ ok: true, manifest });
     }
 
     if (req.method === "POST" && path === "/v1/heartbeat") {

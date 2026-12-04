@@ -139,3 +139,31 @@ Deno.test("parseReferenceFinish needs ok, and a document when ok", () => {
   });
   assertEquals(parseReferenceFinish({}), null);
 });
+
+import { MODEL_NAMES, MODEL_PART_BYTES, modelPartSizes, modelPublishers, parseModelPublish } from "./logic.ts";
+
+Deno.test("model files are split into parts no bigger than the limit", () => {
+  assertEquals(modelPartSizes(10), [10]);
+  assertEquals(modelPartSizes(MODEL_PART_BYTES * 2 + 5), [MODEL_PART_BYTES, MODEL_PART_BYTES, 5]);
+});
+
+Deno.test("parseModelPublish takes exactly the five model files", () => {
+  const sha = "a".repeat(64);
+  const files = MODEL_NAMES.map((name) => ({ name, size: MODEL_PART_BYTES * 3 + 1, sha256: sha }));
+  const parsed = parseModelPublish({ files });
+  assertEquals(parsed?.length, 5);
+  assertEquals(parsed?.[0]?.parts.map((p) => p.path), [
+    "person/v1/rvm_mobilenetv3_fp32.onnx.part00",
+    "person/v1/rvm_mobilenetv3_fp32.onnx.part01",
+    "person/v1/rvm_mobilenetv3_fp32.onnx.part02",
+    "person/v1/rvm_mobilenetv3_fp32.onnx.part03",
+  ]);
+  assertEquals(parseModelPublish({ files: files.slice(1) }), null);
+  assertEquals(parseModelPublish({ files: [...files.slice(1), { name: "../x", size: 1, sha256: sha }] }), null);
+  assertEquals(parseModelPublish({ files: [...files.slice(1), { ...files[0], sha256: "nope" }] }), null);
+});
+
+Deno.test("modelPublishers keeps only uuids", () => {
+  assertEquals([...modelPublishers(" 5FA70166-0A35-4F0D-94B3-54F19B3F8C30, nope,")], ["5fa70166-0a35-4f0d-94b3-54f19b3f8c30"]);
+  assertEquals(modelPublishers(undefined).size, 0);
+});

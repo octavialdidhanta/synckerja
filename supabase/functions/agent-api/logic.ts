@@ -251,3 +251,62 @@ export function parseReferenceFinish(body: unknown): ReferenceFinish | null {
     final: b.final === true,
   };
 }
+
+/**
+ * Person-matte models (SAM 2 + RVM) the Agent downloads for "teks di belakang orang". Stored in the private bucket
+ * agent-models under <MODELS_PREFIX>/<name>.partNN (each part at most MODEL_PART_BYTES, small enough for any upload limit and a slow line
+ * fits), described by <MODELS_PREFIX>/manifest.json. Only an organization listed in AGENT_MODEL_PUBLISHERS may
+ * publish (its laptop has the files in video-lab); every laptop downloads and checks the sha256.
+ */
+export const MODELS_BUCKET = "agent-models";
+export const MODELS_PREFIX = "person/v1";
+export const MODEL_PART_BYTES = 16 * 1024 * 1024;
+export const MODEL_NAMES = [
+  "rvm_mobilenetv3_fp32.onnx",
+  "sam2/vision_encoder.onnx",
+  "sam2/vision_encoder.onnx_data",
+  "sam2/prompt_encoder_mask_decoder.onnx",
+  "sam2/prompt_encoder_mask_decoder.onnx_data",
+] as const;
+
+export interface ModelFile {
+  name: string;
+  size: number;
+  sha256: string;
+  parts: Array<{ path: string; size: number }>;
+}
+
+/** Storage path of part i (0-based) of a model file. */
+export function modelPartPath(name: string, i: number): string {
+  return `${MODELS_PREFIX}/${name}.part${String(i).padStart(2, "0")}`;
+}
+
+/** Sizes of the parts a file of `size` bytes is split into. */
+export function modelPartSizes(size: number): number[] {
+  const out: number[] = [];
+  for (let left = size; left > 0; left -= MODEL_PART_BYTES) out.push(Math.min(MODEL_PART_BYTES, left));
+  return out;
+}
+
+/** The publisher's list: exactly the five model files, each with size and sha256. Parts are derived here. */
+export function parseModelPublish(body: unknown): ModelFile[] | null {
+  if (!body || typeof body !== "object") return null;
+  const files = (body as { files?: unknown }).files;
+  if (!Array.isArray(files) || files.length !== MODEL_NAMES.length) return null;
+  const out: ModelFile[] = [];
+  for (const f of files) {
+    if (!f || typeof f !== "object") return null;
+    const { name, size, sha256 } = f as { name?: unknown; size?: unknown; sha256?: unknown };
+    if (typeof name !== "string" || !(MODEL_NAMES as readonly string[]).includes(name)) return null;
+    if (typeof size !== "number" || !Number.isInteger(size) || size <= 0 || size > 1024 * 1024 * 1024) return null;
+    if (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) return null;
+    out.push({ name, size, sha256, parts: modelPartSizes(size).map((s, i) => ({ path: modelPartPath(name, i), size: s })) });
+  }
+  if (new Set(out.map((f) => f.name)).size !== MODEL_NAMES.length) return null;
+  return out;
+}
+
+/** Organization ids allowed to publish, from the comma-separated AGENT_MODEL_PUBLISHERS secret. */
+export function modelPublishers(env: string | undefined): Set<string> {
+  return new Set((env ?? "").split(",").map((s) => s.trim().toLowerCase()).filter((s) => isUuid(s)));
+}
