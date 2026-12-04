@@ -7,11 +7,12 @@ import type { CatalogTextBlocks } from "../../db/catalog";
 
 export const MOTION_STYLE_KEY = "motion";
 
-export const HOOK_MOTIONS = {
+export const HOOK_MOTIONS: Record<string, { anim: "pop" | "pop_shake" | "pop_blur"; behind: boolean; font?: "anton" }> = {
   hook_pop_plain: { anim: "pop", behind: false },
   hook_pop: { anim: "pop_shake", behind: false },
   behind_person: { anim: "pop", behind: true },
-} as const;
+  hook_condensed_blur: { anim: "pop_blur", behind: false, font: "anton" },
+};
 
 export const SUBTITLE_MOTIONS = {
   subtitle: "none",
@@ -19,7 +20,7 @@ export const SUBTITLE_MOTIONS = {
   subtitle_highlight: "highlight",
 } as const;
 
-export type HookMotion = keyof typeof HOOK_MOTIONS;
+export type HookMotion = "hook_pop_plain" | "hook_pop" | "behind_person" | "hook_condensed_blur";
 export type SubtitleMotion = keyof typeof SUBTITLE_MOTIONS;
 
 export interface MotionStandard {
@@ -43,9 +44,9 @@ export function motionStandard(gaya: CatalogTextBlocks): MotionStandard {
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) return { ...none, invalid: "Gaya baku 'motion' bukan objek" };
   const d = doc as Record<string, unknown>;
   const bad: string[] = [];
-  const hook = typeof d.hook === "string" && d.hook in HOOK_MOTIONS ? (d.hook as HookMotion) : null;
+  const hook = typeof d.hook === "string" && Object.hasOwn(HOOK_MOTIONS, d.hook) ? (d.hook as HookMotion) : null;
   if (d.hook !== undefined && !hook) bad.push(`hook "${String(d.hook)}"`);
-  const subtitle = typeof d.subtitle === "string" && d.subtitle in SUBTITLE_MOTIONS ? (d.subtitle as SubtitleMotion) : null;
+  const subtitle = typeof d.subtitle === "string" && Object.hasOwn(SUBTITLE_MOTIONS, d.subtitle) ? (d.subtitle as SubtitleMotion) : null;
   if (d.subtitle !== undefined && !subtitle) bad.push(`subtitle "${String(d.subtitle)}"`);
   return { hook, subtitle, invalid: bad.length ? `komponen tidak dikenal: ${bad.join(", ")}` : null };
 }

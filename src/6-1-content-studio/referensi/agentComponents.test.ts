@@ -37,7 +37,8 @@ describe("componentFor", () => {
   });
 
   it("picks the hook and subtitle variants from the wording", () => {
-    expect(componentFor(m("Hook", "STOP THE HOOK!", "Muncul cepat, pop/scale, lalu blur keluar."))).toBe("hook_pop_plain");
+    expect(componentFor(m("Hook", "STOP THE HOOK!", "Muncul cepat, pop/scale, lalu blur keluar."))).toBe("hook_condensed_blur");
+    expect(componentFor(m("Hook", "Hook kuning", "Muncul pop."))).toBe("hook_pop_plain");
     expect(componentFor(m("Hook", "Hook getar", "pop lalu getar kecil"))).toBe("hook_pop");
     expect(componentFor(m("Hook", "HOOK besar", "", { deskripsi: "Huruf di belakang kepala kreator." }))).toBe("behind_person");
     expect(componentFor(m("Subtitle", "Subtitle pop", "tiap frasa pop"))).toBe("subtitle_pop");
@@ -98,14 +99,24 @@ describe("componentGaps", () => {
       animasi: "Muncul cepat, ukuran membesar (pop/scale), lalu blur keluar.",
       deskripsi: "'STOP THE' outline tanpa isi, 'HOOK!' kuning tebal.",
       cara: "",
-      font: { asli: "Sans condensed", mirip: ["Anton", "Bebas Neue"], warna: [], catatan: "" },
+      font: { asli: "Script tebal", mirip: ["Pacifico"], warna: [], catatan: "" },
     });
     expect(gaps).toEqual([
-      "font Anton belum ada (Agent pakai Poppins / Instrument Serif)",
+      "font Pacifico belum ada (Agent pakai Poppins / Instrument Serif / Anton)",
       "efek blur belum ada",
       "teks outline tanpa isi belum ada",
     ]);
   });
+  it("leaves out what the nearest component already does", () => {
+    const stop = {
+      animasi: "Muncul cepat menyusul gerakan tangan, membesar (pop/scale), lalu blur keluar.",
+      deskripsi: "'STOP THE' outline tanpa isi, 'HOOK!' kuning tebal.",
+      cara: "",
+      font: { asli: "Sans condensed", mirip: ["Anton", "Bebas Neue"], warna: [], catatan: "" },
+    };
+    expect(componentGaps(stop, "hook_condensed_blur")).toEqual([]);
+  });
+
   it("is empty when font and motion match", () => {
     expect(
       componentGaps({ animasi: "Ganti per frasa, tanpa efek.", deskripsi: "", cara: "", font: { asli: "Sans", mirip: ["Montserrat", "Poppins"], warna: [], catatan: "" } }),

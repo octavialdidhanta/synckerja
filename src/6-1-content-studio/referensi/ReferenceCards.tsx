@@ -137,7 +137,7 @@ export function MotionCard({
 }) {
   const f = x.font;
   const nearest = status.state === "belum" ? null : status.component;
-  const gaps = nearest ? componentGaps(x) : [];
+  const gaps = nearest ? componentGaps(x, nearest.key) : [];
   const pv = nearest ? componentPreview(nearest.key) : null;
   return (
     <div className="bt mgc">
