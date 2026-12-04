@@ -192,7 +192,7 @@ export function MotionCard({
   );
 }
 
-/** ✅ Bisa dirender / ⬆ Perlu update Agent / 🛠 Belum ada di Agent. */
+/** ✅ Bisa dirender / ⬆ Perlu update Agent / ⚙ Perlu setup laptop / 🛠 Belum ada di Agent. */
 export function MotionStatusBadge({ status }: { status: MotionStatus }) {
   if (status.state === "bisa")
     return (
@@ -204,6 +204,12 @@ export function MotionStatusBadge({ status }: { status: MotionStatus }) {
     return (
       <span className="st w" title={`Butuh Agent v${status.component.since}, laptop masih v${status.agentVersion}`}>
         ⬆ Perlu update Agent
+      </span>
+    );
+  if (status.state === "setup")
+    return (
+      <span className="st w" title={`Komponen ada, tapi laptop belum siap. Kurang: ${status.missing.join(", ")} (cek Self-check di tab Agent)`}>
+        ⚙ Perlu setup laptop
       </span>
     );
   return (

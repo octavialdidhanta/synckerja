@@ -54,6 +54,28 @@ describe("motionStatus", () => {
   it("is belum when no component exists", () => {
     expect(motionStatus(m("Chat", "Bubble WA"), "0.1.38").state).toBe("belum");
   });
+
+  const ok = { ok: true };
+  const renderOk = { ffmpeg: ok, ffprobe: ok, remotion: ok, chromium: ok, fonts: ok };
+  const behind = m("Teks di belakang orang", "HOOK di belakang kepala");
+
+  it("asks for laptop setup when the Agent is new enough but the matting models are missing", () => {
+    const s = motionStatus(behind, [{ version: "0.1.44", tools: { ...renderOk, onnxruntime: ok, sam2: { ok: false }, rvm: { ok: false } } }]);
+    expect(s.state).toBe("setup");
+    if (s.state === "setup") expect(s.missing).toEqual(["sam2", "rvm"]);
+  });
+
+  it("is bisa when any one laptop has everything", () => {
+    const tenantLaptop = { version: "0.1.44", tools: { ...renderOk, sam2: { ok: false } } };
+    const ownerLaptop = { version: "0.1.44", tools: { ...renderOk, onnxruntime: ok, sam2: ok, rvm: ok } };
+    expect(motionStatus(behind, [tenantLaptop, ownerLaptop]).state).toBe("bisa");
+  });
+
+  it("flags missing fonts for ordinary components, and treats an empty report as unknown", () => {
+    expect(motionStatus(wa, [{ version: "0.1.44", tools: { ...renderOk, fonts: { ok: false, detail: "tidak ada" } } }]).state).toBe("setup");
+    expect(motionStatus(wa, [{ version: "0.1.44", tools: {} }]).state).toBe("bisa");
+    expect(motionStatus(wa, []).state).toBe("bisa");
+  });
 });
 
 describe("helpers", () => {

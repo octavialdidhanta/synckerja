@@ -6,7 +6,7 @@ import { splitJobs, type ShotJob } from "../shots/shotData";
 import { useShotData } from "../shots/useShotData";
 import { useShotSave } from "../shots/useShotSave";
 import { BeatCard, MotionCard } from "./ReferenceCards";
-import { componentTaskDescription, componentTaskTitle, motionStatus, newestAgentVersion } from "./agentComponents";
+import { componentTaskDescription, componentTaskTitle, motionStatus, type Laptop } from "./agentComponents";
 import { useAgentDevices } from "../agent/useAgentData";
 import { supabase } from "@/shared/lib/supabaseClient";
 import { useOrgBootstrapPending } from "@/shared/auth/hooks/useOrgBootstrapPending";
@@ -59,7 +59,10 @@ export function ReferenceTab({ headLeft }: Props) {
   const [files, setFiles] = useState<string[]>([]);
   const { organizationId } = useOrgBootstrapPending();
   const devices = useAgentDevices();
-  const agentVersion = useMemo(() => newestAgentVersion((devices.data ?? []).map((d) => d.agent_devices?.agent_version)), [devices.data]);
+  const laptops = useMemo<Laptop[]>(
+    () => (devices.data ?? []).filter((d) => d.agent_devices).map((d) => ({ version: d.agent_devices!.agent_version, tools: d.agent_devices!.tools })),
+    [devices.data],
+  );
 
   const flash = useCallback((t: string) => {
     setToast(t);
@@ -219,7 +222,7 @@ export function ReferenceTab({ headLeft }: Props) {
   const makeStandard = async (r: Reference, m: RefMotion) => {
     setSel({ kind: "gaya" });
     setStyleEdit({ key: "teks", text: `${teks}\n${standardLine(r, m)}` });
-    if (motionStatus(m, agentVersion).state !== "belum") {
+    if (motionStatus(m, laptops).state !== "belum") {
       flash("Baris baru ditambah di Gaya teks. Hapus baris lama yang bentrok, lalu Simpan");
       return;
     }
@@ -259,7 +262,7 @@ export function ReferenceTab({ headLeft }: Props) {
       image={x.thumbPath ? images[x.thumbPath] : undefined}
       sample={x.samplePath ? images[x.samplePath] : undefined}
       showSource={inBank}
-      status={motionStatus(x, agentVersion)}
+      status={motionStatus(x, laptops)}
       onLoop={() => openRef(r, { t: x.a, loop: [x.a, x.b], key: Date.now() })}
       onStandard={() => void makeStandard(r, x)}
     />
