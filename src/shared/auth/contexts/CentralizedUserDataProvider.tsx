@@ -808,7 +808,23 @@ export const CentralizedUserDataProvider = ({ children }: { children: React.Reac
     await refreshUserData();
   }, [refreshUserData]);
 
-  
+  /**
+   * Org switch: fetch the new org's profile/role in the background.
+   * Keeps the current snapshot on screen (no setLoading / no hydrated=false), so
+   * OrganizationAccessGuard does not swap the whole app for a loading shell and
+   * remount every page — that remount was the second "reload" after a switch.
+   */
+  const refreshUserDataForOrgSwitch = useCallback(async () => {
+    if (!userRef.current) return;
+    lastUserIdRef.current = '';
+    fetchingRef.current = false;
+    userDataCacheRef.current = null;
+    previousOrgIdRef.current = undefined;
+    forceClearCache();
+    await refreshUserData();
+  }, [refreshUserData]);
+
+
   // Track previous organization ID to detect changes
   const previousOrgIdRef = useRef<string | undefined>();
 
@@ -914,11 +930,11 @@ export const CentralizedUserDataProvider = ({ children }: { children: React.Reac
   // Sync sidebar and all pages when organization is switched from Profile or Sidebar drawer
   useEffect(() => {
     const handleOrganizationSwitch = () => {
-      forceRefreshUserData();
+      void refreshUserDataForOrgSwitch();
     };
     window.addEventListener('organization-switched', handleOrganizationSwitch);
     return () => window.removeEventListener('organization-switched', handleOrganizationSwitch);
-  }, [forceRefreshUserData]);
+  }, [refreshUserDataForOrgSwitch]);
 
   // Computed values - focus only on 5 core tables  
   const isAuthenticated = !!user;
