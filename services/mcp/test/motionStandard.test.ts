@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDraftSpec, gayaAnimations } from "../src/tools/render/draft";
+import { buildDraftSpec, gayaAnimations, guardBehindPerson } from "../src/tools/render/draft";
 import { motionStandard } from "../src/tools/render/motionStandard";
 
 const teks = "- Hook kuning #FFD640 ±17, muncul pop dengan getar kecil\n- Subtitle krem #FAF8B2, tanpa animasi, langsung ganti";
@@ -60,5 +60,36 @@ describe("motion standar", () => {
 
     const off = buildDraftSpec({ ...input, texts: [{ ...input.texts[0]!, behind_person: false }] }, gaya);
     expect(off.spec.texts[0]).not.toHaveProperty("behind_person");
+  });
+});
+
+describe("hook di belakang orang guard", () => {
+  const gaya = { teks, motion: '{"hook":"behind_person"}' };
+  const two = {
+    ...input,
+    shots: [
+      { file_key: "Iga/knife.mp4", in: 0.5, out: 3.4 },
+      { file_key: "Sate/woman.mp4", in: 0, out: 4 },
+    ],
+    texts: [
+      { text: "AKU ORANG PALING ANTI KAMBING", start: 0, end: 2.6, style: "hook" as const },
+      { text: "Hook kedua", start: 3.5, end: 5, style: "hook" as const },
+    ],
+  };
+  const kinds: Record<string, string> = { "Iga/knife.mp4": "produk", "Sate/woman.mp4": "orang" };
+
+  it("keeps the hook behind the person only on a person scene", () => {
+    const { spec } = buildDraftSpec(two, gaya);
+    const moved = guardBehindPerson(spec, () => false, (k) => kinds[k]);
+    expect(moved).toEqual([{ text: "AKU ORANG PALING ANTI KAMBING", start: 0, kind: "produk" }]);
+    expect(spec.texts.find((t) => t.text === "Hook kedua")).toMatchObject({ behind_person: true });
+    expect(spec.texts.find((t) => t.start === 0 && t.style === "hook")).not.toHaveProperty("behind_person");
+  });
+
+  it("leaves a text the caller marked behind_person, and an unknown scene kind", () => {
+    const { spec } = buildDraftSpec(two, gaya);
+    expect(guardBehindPerson(spec, (t) => t.start === 0, (k) => kinds[k])).toEqual([]);
+    const fresh = buildDraftSpec(two, gaya).spec;
+    expect(guardBehindPerson(fresh, () => false, () => null)).toEqual([]);
   });
 });

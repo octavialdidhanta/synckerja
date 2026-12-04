@@ -429,7 +429,46 @@ export function buildDraftSpec(
   return { spec: parsed.data, warnings };
 }
 
-export type FootageKeyInfo = { duration_seconds: number | null; scene_starts?: number[] };
+export type FootageKeyInfo = {
+  duration_seconds: number | null;
+  scene_starts?: number[];
+  /** Catalog scenes with their kind (orang, produk, suasana …), for the behind-person guard. */
+  scenes?: Array<{ start: number; end: number; kind: string | null }>;
+};
+
+/**
+ * Motion standar "Hook di belakang orang" only where the hook sits on a shot whose catalog scene is a person
+ * (scene_kind orang). On a food or room shot SAM latches onto a hand or a plate and hides letters behind it
+ * (Anti Kambing test: "ANTI" became "TI" behind the slicing hand). A text the caller marked behind_person
+ * itself is left alone. Returns the texts that were moved to the front.
+ */
+export function guardBehindPerson(
+  spec: RenderSpecV1,
+  callerSet: (t: RenderSpecV1["texts"][number]) => boolean,
+  kindAt: (fileKey: string, sourceSecond: number) => string | null | undefined,
+): Array<{ text: string; start: number; kind: string }> {
+  const moved: Array<{ text: string; start: number; kind: string }> = [];
+  for (const t of spec.texts) {
+    if (!t.behind_person || callerSet(t)) continue;
+    // Final-video second → shot → second in its source clip.
+    let at = 0;
+    let kind: string | null | undefined;
+    for (const sh of spec.shots) {
+      const len = sh.out - sh.in;
+      const mid = (t.start + Math.min(t.end, t.start + 1)) / 2;
+      if (mid < at + len) {
+        kind = kindAt(sh.file_key, sh.in + (mid - at));
+        break;
+      }
+      at += len;
+    }
+    if (kind && kind !== "orang") {
+      delete t.behind_person;
+      moved.push({ text: t.text, start: t.start, kind });
+    }
+  }
+  return moved;
+}
 
 export type BriefLookup = (ctx: McpAuthContext, planId: string) => Promise<{
   title: string | null;
@@ -579,6 +618,22 @@ export async function draftRenderJobResult(
     warnings.push(
       `Penutup CTWA (cta_wa) ${start.toFixed(2)}–${end.toFixed(2)} s: tombol ${styles.cta_wa.bg}${input.cta_wa.location_text ? ", label lokasi" : ""}${input.cta_wa.brand_text ? ", nama brand" : ""}. Butuh Agent v${CTA_AGENT_VERSION} atau lebih baru; cek di still preview.`,
     );
+  }
+
+  if (lookupFootage && spec.texts.some((t) => t.behind_person)) {
+    const clips = new Map<string, FootageKeyInfo | null>();
+    for (const k of new Set(spec.shots.map((sh) => sh.file_key))) clips.set(k, await lookupFootage(ctx, k));
+    const callerBehind = new Set((input.texts ?? []).filter((t) => t.behind_person === true).map((t) => `${t.text}@${t.start}`));
+    const moved = guardBehindPerson(
+      spec,
+      (t) => callerBehind.has(`${t.text}@${t.start}`),
+      (k, sec) => clips.get(k)?.scenes?.find((sc) => sec >= sc.start && sec < sc.end)?.kind,
+    );
+    for (const m of moved) {
+      warnings.push(
+        `Hook "${m.text.replace(/\s+/g, " ").slice(0, 40)}" (${m.start.toFixed(2)} s) ada di shot ${m.kind}, bukan orang: Motion standar "Hook di belakang orang" diganti pop biasa di depan (kalau dipaksa, tangan/piring bisa menutupi huruf). Kirim behind_person:true di teks itu untuk tetap memakainya.`,
+      );
+    }
   }
 
   const footageErrors = lookupFootage ? await footageFindings(spec, (k) => lookupFootage(ctx, k)) : [];
