@@ -73,7 +73,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   { key: "halftone", label: "Transisi halftone", desc: "Penutup: gambar jadi titik-titik cetak lalu putih (bisa dengan logo).", auto: "video yang diminta pakai penutup halftone", since: "0.1.10" },
   { key: "wa_button", label: "Tombol WhatsApp", desc: "Tombol chat hijau pop lalu berdenyut pelan.", auto: "iklan klik-ke-WhatsApp (penutup CTA)", since: "0.1.23" },
   { key: "lokasi_rise", label: "Label lokasi naik", desc: "Label lokasi naik dari bawah sambil muncul.", auto: "label lokasi di penutup CTA WhatsApp", since: "0.1.23" },
-  { key: "behind_person", label: "Hook di belakang orang", desc: "Teks hook besar di belakang orang: kepala/badan menutupi sebagian huruf. Shot tanpa orang: teksnya di depan.", role: "hook", since: "0.1.45", needs: [...RENDER_TOOLS, ...MATTING_TOOLS] },
+  { key: "behind_person", label: "Hook di belakang orang", desc: "Teks hook besar di belakang orang: kepala/badan menutupi sebagian huruf. Shot tanpa orang: teksnya di depan.", role: "hook", since: "0.1.47", needs: [...RENDER_TOOLS, ...MATTING_TOOLS] },
 ];
 
 const BY_KEY = new Map(AGENT_COMPONENTS.map((c) => [c.key, c]));
