@@ -33,7 +33,8 @@ describe("motion standar", () => {
       hook: "pop",
       hookBehind: false,
       sub: "highlight",
-      highlight: "#FAF8B2",
+      // The standard subtitle line is cream with no lit word: the lit word must not be cream too.
+      highlight: "#FFD640",
       source: { hook: "motion", sub: "motion" },
     });
   });
@@ -42,6 +43,11 @@ describe("motion standar", () => {
     const { spec } = buildDraftSpec(input, { teks, motion: '{"hook":"hook_condensed_blur"}' });
     expect(spec.texts[0]).toMatchObject({ style: "hook", anim: "pop_blur" });
     expect(spec.styles.hook).toMatchObject({ font: "anton" });
+  });
+
+  it("takes the lit colour from the variant line that describes the spoken word", () => {
+    const withVariant = `${teks}\n- Subtitle VARIAN: putih, kata yang lagi diucapkan jadi oranye #FF8A00 dan membesar.`;
+    expect(gayaAnimations({ teks: withVariant, motion: '{"subtitle":"subtitle_highlight"}' })).toMatchObject({ sub: "highlight", highlight: "#FF8A00" });
   });
 
   it("puts hook texts behind the person, unless the caller turns it off", () => {
