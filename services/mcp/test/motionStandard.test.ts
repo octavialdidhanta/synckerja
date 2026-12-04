@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { buildDraftSpec, gayaAnimations } from "../src/tools/render/draft";
+import { motionStandard } from "../src/tools/render/motionStandard";
+
+const teks = "- Hook kuning #FFD640 ±17, muncul pop dengan getar kecil\n- Subtitle krem #FAF8B2, tanpa animasi, langsung ganti";
+const input = {
+  title: "t",
+  production: "P1 Tes",
+  output_name: "P1_tes_VO_v1_9x16",
+  shots: [{ file_key: "PIK1/a.mp4", in: 0, out: 5 }],
+  texts: [
+    { text: "STOP! Jangan scroll", start: 0, end: 1.5, style: "hook" as const },
+    { text: "sate kambingnya empuk", start: 1.5, end: 3, style: "sub" as const },
+  ],
+};
+
+describe("motion standar", () => {
+  it("reads the picked components and flags what it cannot read", () => {
+    expect(motionStandard({ motion: '{"hook":"behind_person","subtitle":"subtitle_highlight"}' })).toEqual({
+      hook: "behind_person",
+      subtitle: "subtitle_highlight",
+      invalid: null,
+    });
+    expect(motionStandard({})).toEqual({ hook: null, subtitle: null, invalid: null });
+    expect(motionStandard({ motion: "{oops" }).invalid).toMatch(/JSON/);
+    expect(motionStandard({ motion: '{"hook":"panel_6m"}' })).toMatchObject({ hook: null, invalid: 'komponen tidak dikenal: hook "panel_6m"' });
+  });
+
+  it("wins over the Gaya teks wording", () => {
+    expect(gayaAnimations({ teks })).toMatchObject({ hook: "pop_shake", sub: "none", source: { hook: "teks", sub: "teks" } });
+    expect(gayaAnimations({ teks, motion: '{"hook":"hook_pop_plain","subtitle":"subtitle_highlight"}' })).toMatchObject({
+      hook: "pop",
+      hookBehind: false,
+      sub: "highlight",
+      highlight: "#FAF8B2",
+      source: { hook: "motion", sub: "motion" },
+    });
+  });
+
+  it("puts hook texts behind the person, unless the caller turns it off", () => {
+    const gaya = { teks, motion: '{"hook":"behind_person","subtitle":"subtitle_pop"}' };
+    const { spec, warnings } = buildDraftSpec(input, gaya);
+    expect(spec.texts[0]).toMatchObject({ style: "hook", anim: "pop", behind_person: true });
+    expect(spec.texts[1]).toMatchObject({ style: "sub", anim: "pop" });
+    expect(spec.texts[1]).not.toHaveProperty("behind_person");
+    expect(warnings.join("\n")).toMatch(/Motion standar dari Bank Motion Graphic: hook di belakang orang, subtitle pop/);
+
+    const off = buildDraftSpec({ ...input, texts: [{ ...input.texts[0]!, behind_person: false }] }, gaya);
+    expect(off.spec.texts[0]).not.toHaveProperty("behind_person");
+  });
+});
