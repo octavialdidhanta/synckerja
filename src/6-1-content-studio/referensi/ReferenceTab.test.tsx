@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildLocations, buildMenus } from "../library/libraryData";
 import { parseShotJob } from "../shots/shotData";
@@ -6,15 +13,50 @@ import { parseReference } from "./referenceData";
 import { ReferenceTab } from "./ReferenceTab";
 
 const menus = buildMenus(
-  [{ id: "m1", external_id: "sate-kambing", name: "Sate Kambing", aliases: [], created_at: "a" }],
+  [
+    {
+      id: "m1",
+      external_id: "sate-kambing",
+      name: "Sate Kambing",
+      aliases: [],
+      created_at: "a",
+    },
+  ],
   [{ menu_id: "m1", field_key: "main", body: "Goat satay", position: 0 }],
-  [{ id: "p1", menu_id: "m1", file_path: "foto/sate.png", label: "Sate", storage_path: null, position: 0 }],
+  [
+    {
+      id: "p1",
+      menu_id: "m1",
+      file_path: "foto/sate.png",
+      label: "Sate",
+      storage_path: null,
+      position: 0,
+    },
+  ],
 );
 const locations = buildLocations(
   [{ id: "l1", external_id: "pik1-foodcourt", name: "PIK1", created_at: "a" }],
   [
-    { id: "f1", location_id: "l1", file_path: "foto/teras.jpg", label: "Teras", storage_path: null, description: "", areas: ["Ruang makan"], position: 0 },
-    { id: "f2", location_id: "l1", file_path: "foto/grill.jpg", label: "Grill", storage_path: null, description: "", areas: ["Panggangan"], position: 1 },
+    {
+      id: "f1",
+      location_id: "l1",
+      file_path: "foto/teras.jpg",
+      label: "Teras",
+      storage_path: null,
+      description: "",
+      areas: ["Ruang makan"],
+      position: 0,
+    },
+    {
+      id: "f2",
+      location_id: "l1",
+      file_path: "foto/grill.jpg",
+      label: "Grill",
+      storage_path: null,
+      description: "",
+      areas: ["Panggangan"],
+      position: 1,
+    },
   ],
   [],
 );
@@ -37,10 +79,25 @@ const ref = parseReference("r4", {
       jenis: "Proses",
       visual: "Asap tebal",
       kenapa: "Narik mata",
-      sate: { ide: "Tukang sate kipas bara", action: "Close-up fan.", lokasi: "pik1-foodcourt", produk: "sate-kambing", area: "Panggangan" },
+      sate: {
+        ide: "Tukang sate kipas bara",
+        action: "Close-up fan.",
+        lokasi: "pik1-foodcourt",
+        produk: "sate-kambing",
+        area: "Panggangan",
+      },
     },
   ],
-  mg: [{ a: 0.5, b: 3, jenis: "Subtitle", nama: "Subtitle krem", animasi: "Tanpa animasi.", font: { asli: "Sans", mirip: ["Poppins Bold"], warna: ["#FAF8B2"] } }],
+  mg: [
+    {
+      a: 0.5,
+      b: 3,
+      jenis: "Subtitle",
+      nama: "Subtitle krem",
+      animasi: "Tanpa animasi.",
+      font: { asli: "Sans", mirip: ["Poppins Bold"], warna: ["#FAF8B2"] },
+    },
+  ],
 });
 
 let jobsDoc: Record<string, unknown>;
@@ -48,16 +105,34 @@ let jobs: ReturnType<typeof parseShotJob>[] = [];
 const styleSaves: Array<{ key: string; body: string }> = [];
 
 vi.mock("../library/useLibraryData", () => ({
-  useLibraryData: () => ({ data: { menus, locations, photos: {} }, isPending: false, error: null }),
+  useLibraryData: () => ({
+    data: { menus, locations, photos: {} },
+    isPending: false,
+    error: null,
+  }),
 }));
-let referenceJobs: Array<{ file: string; status: string; error: string | null }> = [];
+let referenceJobs: Array<{
+  file: string;
+  status: string;
+  error: string | null;
+}> = [];
 let refsShown = [ref];
 let refsLoading = false;
 const reviewCalls: string[] = [];
 vi.mock("./useReferenceData", () => ({
   useReferenceData: () =>
-    refsLoading ? { data: undefined, isPending: true, error: null } : { data: { refs: refsShown, images: {} }, isPending: false, error: null },
-  useReferenceJobs: () => ({ data: referenceJobs, isPending: false, error: null }),
+    refsLoading
+      ? { data: undefined, isPending: true, error: null }
+      : {
+          data: { refs: refsShown, images: {} },
+          isPending: false,
+          error: null,
+        },
+  useReferenceJobs: () => ({
+    data: referenceJobs,
+    isPending: false,
+    error: null,
+  }),
   useReferenceReview: () => ({
     busy: null,
     approve: async (id: string) => void reviewCalls.push("approve:" + id),
@@ -65,12 +140,22 @@ vi.mock("./useReferenceData", () => ({
   }),
 }));
 vi.mock("../shots/useShotData", () => ({
-  useShotData: () => ({ data: { fields: {}, jobs, stored: {} }, isPending: false, error: null }),
+  useShotData: () => ({
+    data: { fields: {}, jobs, stored: {} },
+    isPending: false,
+    error: null,
+  }),
 }));
 vi.mock("../shots/useShotSave", () => ({
   useShotSave: () => ({
     status: "idle",
-    saveJob: (_id: string, edit: (d: Record<string, unknown>) => { doc: Record<string, unknown>; result?: unknown }) => {
+    saveJob: (
+      _id: string,
+      edit: (d: Record<string, unknown>) => {
+        doc: Record<string, unknown>;
+        result?: unknown;
+      },
+    ) => {
       const r = edit(jobsDoc);
       jobsDoc = r.doc;
       return Promise.resolve(r.result);
@@ -84,13 +169,32 @@ vi.mock("./useStyleData", () => ({
   ],
   useStyleData: () => ({
     data: [
-      { id: "s1", field_key: "vo", body: "VO santai", position: 0, updated_at: "t" },
-      { id: "s2", field_key: "teks", body: "- Hook kuning", position: 1, updated_at: "t" },
+      {
+        id: "s1",
+        field_key: "vo",
+        body: "VO santai",
+        position: 0,
+        updated_at: "t",
+      },
+      {
+        id: "s2",
+        field_key: "teks",
+        body: "- Hook kuning",
+        position: 1,
+        updated_at: "t",
+      },
     ],
     isPending: false,
   }),
   useStyleHistory: () => ({
-    data: [{ id: "h1", field_key: "teks", body: "- Caption emas lama", replaced_at: "2026-11-20T10:00:00Z" }],
+    data: [
+      {
+        id: "h1",
+        field_key: "teks",
+        body: "- Caption emas lama",
+        replaced_at: "2026-11-20T10:00:00Z",
+      },
+    ],
   }),
   useStyleSave: () => ({
     saving: false,
@@ -100,9 +204,13 @@ vi.mock("./useStyleData", () => ({
     },
   }),
 }));
-vi.mock("../agent/useAgentData", () => ({ useAgentDevices: () => ({ data: [] }) }));
+vi.mock("../agent/useAgentData", () => ({
+  useAgentDevices: () => ({ data: [] }),
+}));
 vi.mock("@/shared/lib/supabaseClient", () => ({ supabase: {} }));
-vi.mock("@/shared/auth/hooks/useOrgBootstrapPending", () => ({ useOrgBootstrapPending: () => ({ organizationId: "org-1" }) }));
+vi.mock("@/shared/auth/hooks/useOrgBootstrapPending", () => ({
+  useOrgBootstrapPending: () => ({ organizationId: "org-1" }),
+}));
 
 let referensiFiles = ["baru.MOV"];
 let playStatus = 200;
@@ -133,8 +241,12 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.endsWith("/health")) return new Response(JSON.stringify({ ok: true }), { status: 200 });
-      if (url.includes("/referensi/list")) return new Response(JSON.stringify({ files: referensiFiles }), { status: 200 });
+      if (url.endsWith("/health"))
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      if (url.includes("/referensi/list"))
+        return new Response(JSON.stringify({ files: referensiFiles }), {
+          status: 200,
+        });
       return new Response("ok", { status: playStatus });
     }),
   );
@@ -161,7 +273,12 @@ describe("ReferenceTab", () => {
   });
 
   it("while a draft is analysed again: badge says menganalisa ulang with a spinner, no Setujui / Analisa ulang", async () => {
-    const draft = parseReference("r5", { judul: "Draft AI", file: "draft.mp4", status: "draft", file_hash: "a".repeat(64) });
+    const draft = parseReference("r5", {
+      judul: "Draft AI",
+      file: "draft.mp4",
+      status: "draft",
+      file_hash: "a".repeat(64),
+    });
     refsShown = [draft];
     referenceJobs = [{ file: "draft.mp4", status: "queued", error: null }];
     renderTab();
@@ -179,13 +296,16 @@ describe("ReferenceTab", () => {
       judul: "Porkhouse",
       file: "pork.mp4",
       status: "draft",
-      catatan: 'Pakai gaya hook-nya saja.\nKlaim perlu dicek (29.1 dtk): "Kulit crispy tanpa cuka" — Klaim teknik.',
+      catatan:
+        'Pakai gaya hook-nya saja.\nKlaim perlu dicek (29.1 dtk): "Kulit crispy tanpa cuka" — Klaim teknik.',
     });
     refsShown = [draft];
     renderTab();
     fireEvent.click(await screen.findByText("Porkhouse"));
     // in the column next to the video, above Struktur
-    expect(screen.getByText("Klaim perlu dicek (1)").closest(".rcol")).toBeTruthy();
+    expect(
+      screen.getByText("Klaim perlu dicek (1)").closest(".rcol"),
+    ).toBeTruthy();
     expect(screen.getByText('"Kulit crispy tanpa cuka"')).toBeTruthy();
     expect(screen.getByText("Pakai gaya hook-nya saja.")).toBeTruthy();
     fireEvent.click(screen.getByTitle("Putar bagian ini"));
@@ -193,14 +313,21 @@ describe("ReferenceTab", () => {
   });
 
   it("offers a quiet Analisa ulang link on an approved reference, asking once before it runs", async () => {
-    const approved = parseReference("r1", { judul: "Uji klaim AdiOctane", file: "a.mp4", file_hash: "c".repeat(64), durasi: 132 });
+    const approved = parseReference("r1", {
+      judul: "Uji klaim AdiOctane",
+      file: "a.mp4",
+      file_hash: "c".repeat(64),
+      durasi: 132,
+    });
     refsShown = [approved];
     renderTab();
     fireEvent.click(await screen.findByText("Uji klaim AdiOctane"));
     expect(screen.queryByText("Setujui")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Analisa ulang" }));
     expect(reviewCalls).toEqual([]);
-    expect(screen.getByText("Ganti hasil ini dengan analisa baru (jadi draft)?")).toBeTruthy();
+    expect(
+      screen.getByText("Ganti hasil ini dengan analisa baru (jadi draft)?"),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Batal" }));
     expect(screen.getByRole("button", { name: "Analisa ulang" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Analisa ulang" }));
@@ -216,7 +343,12 @@ describe("ReferenceTab", () => {
   });
 
   it("marks a draft reference and approves it", async () => {
-    const draft = parseReference("r5", { judul: "Draft AI", file: "draft.mp4", status: "draft", file_hash: "a".repeat(64) });
+    const draft = parseReference("r5", {
+      judul: "Draft AI",
+      file: "draft.mp4",
+      status: "draft",
+      file_hash: "a".repeat(64),
+    });
     refsShown = [ref, draft];
     renderTab();
     expect(await screen.findByText("draft")).toBeTruthy();
@@ -224,7 +356,9 @@ describe("ReferenceTab", () => {
     fireEvent.click(screen.getByText("Setujui"));
     await waitFor(() => expect(reviewCalls).toEqual(["approve:r5"]));
     fireEvent.click(screen.getByText("Analisa ulang"));
-    await waitFor(() => expect(reviewCalls).toEqual(["approve:r5", "reanalyze:r5"]));
+    await waitFor(() =>
+      expect(reviewCalls).toEqual(["approve:r5", "reanalyze:r5"]),
+    );
   });
 
   it("hides the bar of approved references, and shows it while one is analysed again", async () => {
@@ -234,7 +368,11 @@ describe("ReferenceTab", () => {
     expect(screen.queryByText("Disetujui.")).toBeNull();
     expect(screen.queryByText("Analisa ulang")).toBeNull();
 
-    const reported = parseReference("r6", { judul: "Dilaporkan", file: "lapor.mp4", file_hash: "b".repeat(64) });
+    const reported = parseReference("r6", {
+      judul: "Dilaporkan",
+      file: "lapor.mp4",
+      file_hash: "b".repeat(64),
+    });
     refsShown = [reported];
     referenceJobs = [{ file: "lapor.mp4", status: "running", error: null }];
     cleanupAndRender();
@@ -253,7 +391,9 @@ describe("ReferenceTab", () => {
     expect(await screen.findByText("baru.MOV")).toBeTruthy();
     expect(screen.getByText("antre analisa")).toBeTruthy();
     expect(screen.getByText("lain.mp4")).toBeTruthy();
-    expect(screen.getByText("gagal analisa").getAttribute("title")).toBe("durasi lebih dari 90 dtk");
+    expect(screen.getByText("gagal analisa").getAttribute("title")).toBe(
+      "durasi lebih dari 90 dtk",
+    );
     expect(screen.queryByText("belum dianalisa")).toBeNull();
   });
 
@@ -279,7 +419,9 @@ describe("ReferenceTab", () => {
     renderTab();
     await screen.findByText(/Laptop/);
     fireEvent.click(screen.getByText("Rocky's BBQ — Masa kehabisan"));
-    expect(await screen.findByText("File tidak ada di folder referensi")).toBeTruthy();
+    expect(
+      await screen.findByText("File tidak ada di folder referensi"),
+    ).toBeTruthy();
     // Only the reference player counts; component previews (.smp / .pv) are separate videos.
     expect(document.querySelector("video:not(.smp):not(.pv)")).toBeNull();
   });
@@ -309,7 +451,9 @@ describe("ReferenceTab", () => {
     renderTab();
     fireEvent.click(screen.getByText("★ Bank Visual"));
     fireEvent.click(screen.getByText("＋ Pakai di Shot List"));
-    expect(screen.getAllByText(/Belum ada job aktif di Shot List/).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/Belum ada job aktif di Shot List/).length,
+    ).toBeGreaterThan(0);
   });
 
   it("Gaya baku shows the Motion standar and links to Bank Motion Graphic", () => {
@@ -317,20 +461,26 @@ describe("ReferenceTab", () => {
     expect(screen.getByText("Motion standar")).toBeTruthy();
     expect(screen.getAllByText("belum dipilih")).toHaveLength(2);
     fireEvent.click(screen.getByText("Ganti di Bank Motion Graphic →"));
-    expect(screen.getByText("Hook: pilih satu standar")).toBeTruthy();
+    expect(screen.getAllByText("pilih satu standar")).toHaveLength(2);
   });
 
   it("Bank Motion Graphic: Jadiin standar saves the pick per role, and Gaya baku shows it", async () => {
     renderTab();
     fireEvent.click(screen.getByText("★ Bank Motion Graphic"));
     expect(screen.getByText("Subtitle per frasa")).toBeTruthy();
-    expect(screen.getByText("Mirip 1 motion di referensi.")).toBeTruthy();
-    expect(screen.getByText(/Otomatis dipakai untuk label nama menu/)).toBeTruthy();
+    expect(screen.getByTitle("Mirip 1 motion di referensi")).toBeTruthy();
+    expect(screen.getByTitle("Otomatis untuk label nama menu")).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getAllByText("★ Jadiin standar Subtitle")[1]!);
+      fireEvent.click(
+        screen.getByLabelText("Jadikan Subtitle pop standar Subtitle"),
+      );
     });
-    expect(styleSaves).toEqual([{ key: "motion", body: '{"subtitle":"subtitle_pop"}' }]);
-    expect(screen.getAllByText(/Standar Subtitle: Subtitle pop/).length).toBeGreaterThan(0);
+    expect(styleSaves).toEqual([
+      { key: "motion", body: '{"subtitle":"subtitle_pop"}' },
+    ]);
+    expect(
+      screen.getAllByText(/Standar Subtitle: Subtitle pop/).length,
+    ).toBeGreaterThan(0);
   });
 
   it("shows a box's older versions and restores one into the editor before saving", async () => {
@@ -339,7 +489,9 @@ describe("ReferenceTab", () => {
     fireEvent.click(screen.getByText("Lihat"));
     expect(screen.getByText("- Caption emas lama")).toBeTruthy();
     fireEvent.click(screen.getByText("Balikin ke versi ini"));
-    expect((screen.getByLabelText("Aturan 1") as HTMLTextAreaElement).value).toBe("Caption emas lama");
+    expect(
+      (screen.getByLabelText("Aturan 1") as HTMLTextAreaElement).value,
+    ).toBe("Caption emas lama");
     expect(styleSaves).toHaveLength(0);
     await act(async () => {
       fireEvent.click(screen.getByText("Simpan"));

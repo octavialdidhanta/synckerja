@@ -589,3 +589,21 @@
   .ck .claim-side{border-left:0;border-top:1px solid var(--line)}
   .ck .claim-editor input.claim-date{width:100%}
 }
+
+/* Bank Motion Graphic: dense grid of component cards (9:16 preview, plays on hover) */
+.ck .ref .mlib-sec{margin-top:16px}
+.ck .ref .mlib-h{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.ck .ref .mlib-h .gt{margin:0}
+.ck .ref .mlib{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ck .ref .mcard{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);font-size:12.5px;line-height:1.4}
+.ck .ref .mcard.std{border-color:hsl(142 60% 40%);box-shadow:0 0 0 1px hsl(142 60% 40%)}
+.ck .ref .mcard-media{position:relative;background:var(--media)}
+.ck .ref .mcard-media video{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;cursor:pointer}
+.ck .ref .mcard-body{display:flex;flex-direction:column;gap:3px;padding:7px 9px 8px;flex:1}
+.ck .ref .mcard-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck .ref .mcard-body .st{align-self:flex-start}
+.ck .ref .mcard-desc{color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ck .ref .mcard-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:auto;padding-top:4px;min-height:22px}
+.ck .ref .mcard-used{margin-left:auto;flex:none;overflow:visible}
+.ck .ref .mcard-foot .hint2{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck .ref .mcard-foot .mini{flex:none}
