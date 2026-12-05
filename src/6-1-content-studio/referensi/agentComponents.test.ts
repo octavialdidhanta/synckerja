@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  AGENT_COMPONENTS,
+  bankComponents,
   compareVersion,
   componentFor,
   componentGaps,
@@ -299,5 +301,14 @@ describe("Bank Motion Graphic filters", () => {
     expect(filterComponents(AGENT_COMPONENTS, null, "rendercomp")).toEqual([]);
     // Roles you can pick a standard for sit in the group of the same name.
     for (const c of AGENT_COMPONENTS) if (c.role) expect(c.group).toBe(c.role);
+  });
+});
+
+describe("bankComponents", () => {
+  it("hides Hook di belakang orang unless it is the brand's standard", () => {
+    const keys = (picks: Record<string, string>) =>
+      bankComponents(AGENT_COMPONENTS, picks).map((c) => c.key);
+    expect(keys({ hook: "hook_pop" })).not.toContain("behind_person");
+    expect(keys({ hook: "behind_person" })).toContain("behind_person");
   });
 });
