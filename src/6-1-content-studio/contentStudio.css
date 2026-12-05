@@ -593,11 +593,11 @@
 /* Bank Motion Graphic: dense grid of component cards (9:16 preview, plays on hover) */
 .ck .ref .mlib-h{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
 .ck .ref .mlib-h .gt{margin:0}
-.ck .ref .mlib{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,calc(50% - 6px)),1fr));gap:12px}
+.ck .ref .mlib{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(160px,calc(50% - 6px)),1fr));gap:12px}
 .ck .ref .mcard{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);font-size:12.5px;line-height:1.4}
 .ck .ref .mcard.std{border-color:hsl(142 60% 40%);box-shadow:0 0 0 1px hsl(142 60% 40%)}
 .ck .ref .mcard-media{position:relative;background:var(--media)}
-.ck .ref .mcard-media video{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;cursor:pointer}
+.ck .ref .mcard-media video{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;cursor:pointer}
 .ck .ref .mcard-body{display:flex;flex-direction:column;gap:3px;padding:7px 9px 8px;flex:1}
 .ck .ref .mcard-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ck .ref .mcard-body .st{align-self:flex-start}
@@ -650,3 +650,6 @@
 .ck .mtune-act{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .ck .mini.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
 @media (max-width:700px){.ck .mtune{grid-template-columns:1fr}.ck .mtune-player{max-width:130px;justify-self:center;width:100%;z-index:1}}
+.ck .ref .mcard-live{position:relative;aspect-ratio:9/16;overflow:hidden;cursor:pointer;background:var(--media)}
+.ck .ref .mcard-live-frame{position:absolute;inset:0}
+.ck .ref .mcard-poster{display:block;width:100%;aspect-ratio:9/16;object-fit:cover}
