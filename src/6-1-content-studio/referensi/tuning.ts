@@ -72,7 +72,13 @@ export function tunedTexts(
   styles: Record<string, TunedStyle>,
 ): TextItem[] {
   return entry.texts.map((t) => {
-    const { behind_person: _b, ...rest } = t;
+    const { behind_person: _b, ...own } = t;
+    // Like render.jobs.draft: judul and menu labels always grow from the left (menu_label), never a centred
+    // typewriter, so a left-placed label is not cut off at the frame edge.
+    const rest =
+      t.style === "judul" || t.style === "menu"
+        ? { ...own, anim: "menu_label" as const }
+        : own;
     return styles[t.style]?.behind ? { ...rest, behind_person: true } : rest;
   });
 }
