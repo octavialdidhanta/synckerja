@@ -1,7 +1,7 @@
 /* eslint-disable */
 // @ts-nocheck
 /**
- * COPY of synckerja-agent remotion/AgentReel.tsx (@ 2eadd91), the exact component the Agent renders with, so
+ * COPY of synckerja-agent remotion/AgentReel.tsx (@ a0e8faf), the exact component the Agent renders with, so
  * Bank Motion Graphic → Atur previews the same pixels. Do not edit here: change it in the Agent, then copy it again
  * (scripts/sync-agent-reel.sh). agentReel.test.ts guards the copy against edits.
  */
@@ -39,6 +39,8 @@ export interface TextStyle {
   font?: "poppins" | "instrument-serif" | "anton";
   /** Letters drawn as outline only (stroke in `stroke`, else `color`), no fill. */
   hollow?: boolean;
+  /** Soft drop shadow so light letters read on bright footage (set by the Agent after looking at the footage). */
+  shadow?: boolean;
   x?: number;
   y?: number;
   max_width?: number;
@@ -307,7 +309,11 @@ const TextBox: React.FC<{ item: TextItem; style: TextStyle; durationInFrames: nu
         display: anim === "wa_button" ? "flex" : undefined,
         alignItems: anim === "wa_button" ? "center" : undefined,
         opacity,
-        filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
+        // drop-shadow follows the drawn letters (outline only for hollow text), not the box.
+        filter:
+          [blurPx > 0 ? `blur(${blurPx}px)` : "", style.shadow ? `drop-shadow(0 0 ${px * 0.018}px rgba(0,0,0,0.6)) drop-shadow(0 ${px * 0.028}px ${px * 0.07}px rgba(0,0,0,0.35))` : ""]
+            .filter(Boolean)
+            .join(" ") || undefined,
         WebkitTextStroke: strokePx ? `${strokePx * 2}px ${strokeColor}` : undefined,
         paintOrder: "stroke fill",
       }}
