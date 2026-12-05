@@ -138,3 +138,25 @@ describe("Atur preview matches the MCP draft for Hook condensed", () => {
     }
   });
 });
+
+describe("Atur: Di belakang orang", () => {
+  it("reads the sample's behind texts, saves only a changed toggle, and drives the Player texts", async () => {
+    const { baseStyles, tunedTexts } = await import("./tuning");
+    const bp = entry("behind_person");
+    expect(baseStyles(bp).big!.behind).toBe(true);
+    expect(tuningDiff(bp, tunedStyles(bp, undefined))).toEqual({});
+    const off = tunedStyles(bp, { big: { behind: false } });
+    expect(tuningDiff(bp, off)).toEqual({ big: { behind: false } });
+    expect(tunedTexts(bp, off).some((t) => t.behind_person)).toBe(false);
+
+    const c = entry("hook_condensed_blur");
+    const mainBehind = tunedStyles(c, { hook: { behind: true } });
+    expect(
+      tunedTexts(c, mainBehind).map((t) => [t.style, Boolean(t.behind_person)]),
+    ).toEqual([
+      ["hook_top", false],
+      ["hook", true],
+    ]);
+    expect(tuningDiff(c, mainBehind)).toEqual({ hook: { behind: true } });
+  });
+});

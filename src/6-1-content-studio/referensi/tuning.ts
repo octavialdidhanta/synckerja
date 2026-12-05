@@ -37,14 +37,40 @@ export function stackCondensed(
 }
 
 /** The sample styles with the brand's saved tuning on top. */
+/** A sample style plus "behind" (Di belakang orang): true when the sample's texts of that style sit behind the person. */
+export type TunedStyle = TextStyle & { behind?: boolean };
+
+/** The sample styles with their behind flag read from the sample texts (what an untouched component looks like). */
+export function baseStyles(
+  entry: ManifestComponent,
+): Record<string, TunedStyle> {
+  const out: Record<string, TunedStyle> = {};
+  for (const [name, st] of Object.entries(entry.styles)) {
+    const behind = entry.texts.some((t) => t.style === name && t.behind_person);
+    out[name] = behind ? { ...st, behind: true } : { ...st };
+  }
+  return out;
+}
+
 export function tunedStyles(
   entry: ManifestComponent,
   tuning: Record<string, StyleTuning> | undefined,
-): Record<string, TextStyle> {
-  const out: Record<string, TextStyle> = {};
-  for (const [name, st] of Object.entries(entry.styles))
-    out[name] = { ...st, ...(tuning?.[name] as Partial<TextStyle>) };
+): Record<string, TunedStyle> {
+  const out: Record<string, TunedStyle> = {};
+  for (const [name, st] of Object.entries(baseStyles(entry)))
+    out[name] = { ...st, ...(tuning?.[name] as Partial<TunedStyle>) };
   return entry.key === "hook_condensed_blur" ? stackCondensed(out) : out;
+}
+
+/** The sample texts with behind_person following each style's behind flag (what the Player draws). */
+export function tunedTexts(
+  entry: ManifestComponent,
+  styles: Record<string, TunedStyle>,
+): TextItem[] {
+  return entry.texts.map((t) => {
+    const { behind_person: _b, ...rest } = t;
+    return styles[t.style]?.behind ? { ...rest, behind_person: true } : rest;
+  });
 }
 
 /** Only the tuned properties that differ from the sample, per style (what gets saved). */
@@ -53,9 +79,12 @@ export function tuningDiff(
   styles: Record<string, TextStyle>,
 ): Record<string, StyleTuning> {
   const out: Record<string, StyleTuning> = {};
+  const base = baseStyles(entry);
   for (const s of entry.settings) {
-    const now = styles[s.style]?.[s.prop as keyof TextStyle];
-    const was = entry.styles[s.style]?.[s.prop as keyof TextStyle];
+    const now = (styles as Record<string, TunedStyle>)[s.style]?.[
+      s.prop as keyof TunedStyle
+    ];
+    const was = base[s.style]?.[s.prop as keyof TunedStyle];
     if (now !== undefined && now !== was)
       (out[s.style] ??= {})[s.prop] = now as string | number | boolean;
   }
@@ -99,12 +128,12 @@ export function fitAntonSize(line: string, cap: number): number {
  * to one line, the top line stays at most 60% of the main one unless its size was set, the main line stacks under it.
  * Same rules as services/mcp applyCondensedHook; tuning.test.ts compares the two.
  */
-export function layoutCondensed(
-  styles: Record<string, TextStyle>,
+export function layoutCondensed<S extends TextStyle>(
+  styles: Record<string, S>,
   topText: string,
   mainText: string,
   topSizeSet: boolean,
-): Record<string, TextStyle> {
+): Record<string, S> {
   const top = styles.hook_top;
   const main = styles.hook;
   if (!top || !main) return styles;

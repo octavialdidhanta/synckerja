@@ -10,7 +10,7 @@ import type { McpAuthContext } from "../../authz/context";
 import type { CatalogTextBlocks } from "../../db/catalog";
 import { renderSpecV1, specDuration, type RenderSpecV1 } from "./renderSpec";
 import { applyCondensedHook, condensedLook } from "./condensedHook";
-import { HOOK_MOTIONS, motionStandard, SUBTITLE_MOTIONS } from "./motionStandard";
+import { HOOK_MOTIONS, motionStandard, styleOnly, SUBTITLE_MOTIONS } from "./motionStandard";
 import { checkSpec, footageFindings, referenceFindings } from "./specChecks";
 import { autoShots } from "./autoShots";
 import { buildVoTimeline, type VoRowIn, type VoWord } from "./voTimeline";
@@ -324,6 +324,9 @@ export function defaultMusicDb(gaya: CatalogTextBlocks): number {
   return -18;
 }
 
+/** Above this many seconds of text behind the person the draft warns (render time, readability). */
+export const BEHIND_MAX_SECONDS = 10;
+
 export function buildDraftSpec(
   input: RenderJobDraftInput,
   gaya: CatalogTextBlocks,
@@ -342,11 +345,6 @@ export function buildDraftSpec(
   const anims = gayaAnimations(gaya);
   if (anims.highlight && styles.sub) styles.sub.highlight = anims.highlight;
   if (anims.hookFont && styles.hook) styles.hook.font = anims.hookFont;
-  // Text behind the person has no black outline in its Bank preview (the person is the contrast).
-  if (anims.hookBehind && styles.hook) {
-    delete styles.hook.stroke;
-    delete styles.hook.stroke_width;
-  }
   const defaultAnim = (style: string) =>
     style === "hook" ? anims.hook : style === "sub" ? anims.sub : style === "info" ? ("slide" as const) : ("pop" as const);
   const baseTexts = (input.texts ?? []).map((t) => {
@@ -360,8 +358,8 @@ export function buildDraftSpec(
       style,
       anim: menu ? ("menu_label" as const) : (t.anim ?? defaultAnim(style)),
       ...(t.words?.length ? { words: t.words } : {}),
-      // Motion standar "di belakang orang" puts hook texts under the person unless the caller says false.
-      ...((t.behind_person ?? (style === "hook" && anims.hookBehind)) ? { behind_person: true as const } : {}),
+      // Only the caller's own flag here; the Motion standar decides the opening hook below.
+      ...(t.behind_person === true ? { behind_person: true as const } : {}),
     };
   });
   // Hook condensed + blur carries its whole look (two Anton lines, hollow top line, no black outline), not only the
@@ -370,13 +368,38 @@ export function buildDraftSpec(
   const m = motionStandard(gaya);
   // Bank Motion Graphic → Atur: the brand's own tuning of the picked components.
   const hookOver = m.hookStyles ?? null;
-  const subOver = m.subStyles?.sub ?? null;
-  if (anims.hookLook !== "condensed" && hookOver?.hook && styles.hook) Object.assign(styles.hook, hookOver.hook);
+  const subOver = styleOnly(m.subStyles?.sub);
+  const hookStyleOver = styleOnly(hookOver?.hook);
+  if (anims.hookLook !== "condensed" && hookStyleOver && styles.hook) Object.assign(styles.hook, hookStyleOver);
   if (subOver && styles.sub) Object.assign(styles.sub, subOver);
-  const texts =
-    anims.hookLook === "condensed"
-      ? applyCondensedHook(styles, baseTexts, hookColor, condensedLook(hookColor, hookOver))
-      : baseTexts;
+  // Di belakang orang (Motion standar): only the opening hook, per line for Hook condensed. Later moments are put
+  // behind the person per text (behind_person:true from the caller), so one video never mattes 0–24 s for a hook
+  // at 0 s and a line at 20 s.
+  const inputTexts = input.texts ?? [];
+  const hookIdx = inputTexts
+    .map((t, i) => ({ t, i }))
+    .filter(({ t }) => (t.style ?? "sub") === "hook")
+    .sort((a, b) => a.t.start - b.t.start)[0]?.i;
+  const opening = hookIdx !== undefined && inputTexts[hookIdx]!.behind_person === undefined && anims.source.hook === "motion";
+  const behindMain = opening && (hookOver?.hook?.behind ?? anims.hookBehind);
+  const behindTop = opening && (hookOver?.hook_top?.behind ?? false);
+  let texts: RenderSpecV1["texts"];
+  if (anims.hookLook === "condensed") {
+    const lineBehind: Array<{ top: boolean; main: boolean } | undefined> = [];
+    if (opening) lineBehind[hookIdx!] = { top: behindTop, main: behindMain };
+    texts = applyCondensedHook(styles, baseTexts, hookColor, condensedLook(hookColor, hookOver), lineBehind);
+  } else {
+    texts = baseTexts;
+    const t = opening ? texts[hookIdx!] : undefined;
+    if (t && behindMain && styles.hook) {
+      t.behind_person = true;
+      // Behind the person the hook has no black outline (its Bank preview: the person is the contrast), unless Atur
+      // gave it one; later hooks in front keep theirs.
+      const { stroke: _s, stroke_width: _w, ...plain } = styles.hook;
+      styles.hook_behind = hookStyleOver?.stroke ? { ...styles.hook } : plain;
+      t.style = "hook_behind";
+    }
+  }
   if (hookOver || subOver) {
     warnings.push(
       `Setelan Atur dari Bank Motion Graphic dipakai (${[hookOver ? "hook" : "", subOver ? "subtitle" : ""].filter(Boolean).join(", ")}).`,
@@ -390,8 +413,14 @@ export function buildDraftSpec(
   }
   if (texts.some((t) => t.behind_person)) {
     warnings.push(
-      "Teks di belakang orang butuh Agent 0.1.47+ (model SAM2+RVM diunduh otomatis). Shot tanpa orang: teksnya digambar di depan; kirim behind_person:false di teks itu untuk mematikan.",
+      "Teks di belakang orang butuh Agent 0.1.47+ (model SAM2+RVM diunduh otomatis); beberapa momen dalam satu video butuh 0.1.51+. Shot tanpa orang: teksnya digambar di depan. Motion standar cuma menaruh hook pembuka di belakang orang; momen lain: behind_person:true di teks itu.",
     );
+    const behindSeconds = texts.filter((t) => t.behind_person).reduce((sum, t) => sum + Math.max(0, t.end - t.start), 0);
+    if (behindSeconds > BEHIND_MAX_SECONDS) {
+      warnings.push(
+        `Teks di belakang orang total ${behindSeconds.toFixed(1)} dtk (lebih dari ${BEHIND_MAX_SECONDS} dtk): render jadi lama (orang dipisahkan ±2 frame/dtk di laptop) dan teks yang lama tertutup orang susah dibaca. Pertimbangkan cuma momen terpenting.`,
+      );
+    }
   }
   if (anims.sub === "highlight" || anims.hook === "pop_shake") {
     warnings.push(
@@ -490,19 +519,76 @@ export function guardBehindPerson(
       at += len;
     }
     if (kind && kind !== "orang") {
-      delete t.behind_person;
-      // Behind the person the hook has no outline (the component look); in front of food it needs one to stay readable,
-      // like the plain hook pop.
-      const st = spec.styles[t.style];
-      if (st && !st.stroke) {
-        const front = `${t.style}_front`;
-        spec.styles[front] = { ...st, stroke: "#000000", stroke_width: 0.14 };
-        t.style = front;
-      }
+      // Back to the component's own look in front: a hook pop behind the person drops its outline (hook_behind), in
+      // front of food it needs the normal hook style again; Hook condensed lines already are their normal look.
+      toFront(spec, t);
       moved.push({ text: t.text, start: t.start, kind });
     }
   }
   return moved;
+}
+
+/** The organization's Agent as seen last (agent_devices): version and whether the person models are ready. */
+export type AgentMatting = { agent_version: string | null; models_ready: boolean };
+export type AgentMattingLookup = (ctx: McpAuthContext) => Promise<AgentMatting | null>;
+
+function versionAtLeast(v: string | null, min: string): boolean {
+  if (!v) return false;
+  const a = v.split(".").map(Number);
+  const b = min.split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (x !== y) return x > y;
+  }
+  return true;
+}
+
+/** The Agent's matte windows (synckerja-agent behindPersonSpans): ±0.25 s per text, merged when <1 s apart. */
+export function behindWindows(texts: RenderSpecV1["texts"]): Array<{ start: number; end: number }> {
+  const raw = texts
+    .filter((t) => t.behind_person)
+    .map((t) => ({ start: Math.max(0, t.start - 0.25), end: t.end + 0.25 }))
+    .sort((a, b) => a.start - b.start);
+  const out: Array<{ start: number; end: number }> = [];
+  for (const w of raw) {
+    const last = out[out.length - 1];
+    if (last && w.start - last.end < 1) last.end = Math.max(last.end, w.end);
+    else out.push({ ...w });
+  }
+  return out;
+}
+
+function toFront(spec: RenderSpecV1, t: RenderSpecV1["texts"][number]) {
+  delete t.behind_person;
+  const base = t.style.endsWith("_behind") ? t.style.slice(0, -"_behind".length) : null;
+  if (base && spec.styles[base]) t.style = base;
+}
+
+/**
+ * What the organization's laptop can do with text behind a person. Models not ready (or an Agent before 0.1.47):
+ * every such text goes in front, the render still runs (an Agent before 0.1.51 fails the job otherwise). Before
+ * 0.1.51 the Agent mattes one range from the first to the last such text, so only the first window is kept.
+ * No laptop known: left as is (the Agent decides when it takes the job). Returns warnings.
+ */
+export function limitBehindToAgent(spec: RenderSpecV1, agent: AgentMatting | null): string[] {
+  const behind = spec.texts.filter((t) => t.behind_person);
+  if (!behind.length || !agent) return [];
+  if (!agent.models_ready || !versionAtLeast(agent.agent_version, "0.1.47")) {
+    for (const t of behind) toFront(spec, t);
+    return [
+      `Laptop Agent (v${agent.agent_version ?? "?"}) belum siap memisahkan orang (model SAM2+RVM belum lengkap): teks 'di belakang orang' digambar di depan. Cek Self-check di tab Agent; model diunduh otomatis saat Agent nganggur.`,
+    ];
+  }
+  const windows = behindWindows(spec.texts);
+  if (windows.length > 1 && !versionAtLeast(agent.agent_version, "0.1.51")) {
+    const first = windows[0]!;
+    for (const t of behind) if (t.start - 0.25 > first.end) toFront(spec, t);
+    return [
+      `Teks di belakang orang di ${windows.length} momen terpisah butuh Agent 0.1.51+ (laptop masih v${agent.agent_version}); cuma momen pertama (${first.start.toFixed(1)}–${first.end.toFixed(1)} dtk) yang di belakang orang, sisanya di depan. Update Agent supaya semua momen jalan.`,
+    ];
+  }
+  return [];
 }
 
 export type BriefLookup = (ctx: McpAuthContext, planId: string) => Promise<{
@@ -574,6 +660,7 @@ export async function draftRenderJobResult(
   lookupVoice?: VoRowLookup,
   saveDraft?: (ctx: McpAuthContext, input: { title: string; plan_id: string | null; spec: unknown }) => Promise<{ draft_id: string; expires_at: string }>,
   getPlanStatus?: RenderPlanStatusLookup,
+  getMatting?: AgentMattingLookup,
 ): Promise<Record<string, unknown>> {
   const parsed = renderJobDraftInput.safeParse(args);
   if (!parsed.success) {
@@ -669,6 +756,16 @@ export async function draftRenderJobResult(
         `Hook "${m.text.replace(/\s+/g, " ").slice(0, 40)}" (${m.start.toFixed(2)} s) ada di shot ${m.kind}, bukan orang: Motion standar "Hook di belakang orang" diganti pop biasa di depan (kalau dipaksa, tangan/piring bisa menutupi huruf). Kirim behind_person:true di teks itu untuk tetap memakainya.`,
       );
     }
+  }
+
+  if (getMatting && spec.texts.some((t) => t.behind_person)) {
+    let agent: AgentMatting | null = null;
+    try {
+      agent = await getMatting(ctx);
+    } catch {
+      agent = null;
+    }
+    for (const w of limitBehindToAgent(spec, agent)) warnings.push(w);
   }
 
   const footageErrors = lookupFootage ? await footageFindings(spec, (k) => lookupFootage(ctx, k)) : [];

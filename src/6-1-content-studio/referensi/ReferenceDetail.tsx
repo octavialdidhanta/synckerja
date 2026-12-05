@@ -422,6 +422,10 @@ export function MotionBank({
     if (key && agentComponent(key)) usedBy.set(key, (usedBy.get(key) ?? 0) + 1);
     else backlog.push(o);
   }
+  const behindComp = agentComponent("behind_person");
+  const mattingReady = Boolean(
+    behindComp && componentStatus(behindComp, laptops).state === "bisa",
+  );
   const [tune, setTune] = useState<{
     c: AgentComponent;
     entry: ManifestComponent;
@@ -531,6 +535,7 @@ export function MotionBank({
               tune.c.role && picks[tune.c.role] === tune.c.key,
             )}
             saving={saving}
+            mattingReady={mattingReady}
             onClose={() => setTune(null)}
             onSave={(t) =>
               void onTune(tune.c, t).then((ok) => {

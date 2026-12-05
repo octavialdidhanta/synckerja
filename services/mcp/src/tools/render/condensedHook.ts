@@ -74,7 +74,7 @@ export interface CondensedLook {
 /** The look with a brand's Bank Motion Graphic → Atur overrides (sizes are caps: long text still shrinks to fit). */
 export function condensedLook(
   hookColor: string,
-  over: { hook?: Partial<Style>; hook_top?: Partial<Style> } | null = null,
+  over: { hook?: Partial<Style> & { behind?: boolean }; hook_top?: Partial<Style> & { behind?: boolean } } | null = null,
 ): CondensedLook {
   const t = over?.hook_top ?? {};
   const m = over?.hook ?? {};
@@ -97,15 +97,25 @@ export function condensedLook(
   };
 }
 
+/**
+ * lineBehind, by index into texts: behind_person for the top and the main line of that hook (Atur toggles per line).
+ * Without an entry both lines keep the text's own behind_person.
+ */
 export function applyCondensedHook(
   styles: RenderSpecV1["styles"],
   texts: Text[],
   hookColor: string,
   look: CondensedLook = condensedLook(hookColor),
+  lineBehind: Array<{ top: boolean; main: boolean } | undefined> = [],
 ): Text[] {
   const out: Text[] = [];
   let n = 0;
-  for (const t of texts) {
+  const withBehind = (t: Text, on: boolean | undefined): Text => {
+    if (on === undefined) return t;
+    const { behind_person: _b, ...rest } = t;
+    return on ? { ...rest, behind_person: true } : rest;
+  };
+  for (const [i, t] of texts.entries()) {
     if (t.style !== "hook" || t.anim !== "pop_blur") {
       out.push(t);
       continue;
@@ -139,10 +149,10 @@ export function applyCondensedHook(
         max_width: MAX_WIDTH,
         ...(look.top.stroke ? { stroke: look.top.stroke, stroke_width: look.top.stroke_width } : {}),
       };
-      out.push({ ...t, text: top, style: `${name}_top` });
+      out.push(withBehind({ ...t, text: top, style: `${name}_top` }, lineBehind[i]?.top));
     }
     const start = top ? Math.min(t.start + CONDENSED_LOOK.stagger, t.end - 0.2) : t.start;
-    out.push({ ...t, text: main, style: name, start: +Math.max(t.start, start).toFixed(3) });
+    out.push(withBehind({ ...t, text: main, style: name, start: +Math.max(t.start, start).toFixed(3) }, lineBehind[i]?.main));
   }
   return out;
 }

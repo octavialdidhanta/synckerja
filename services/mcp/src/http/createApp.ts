@@ -576,6 +576,7 @@ export type AppDeps = {
   listRenderJobs: (ctx: McpAuthContext, limit: number) => Promise<RenderJobsList>;
   getRenderJob?: (ctx: McpAuthContext, input: { job_id: string | null; plan_id: string | null }) => Promise<RenderJobDetail>;
   getRenderPlanStatus?: (ctx: McpAuthContext, planId: string) => Promise<RenderPlanStatus | null>;
+  getAgentMatting?: (ctx: McpAuthContext) => Promise<{ agent_version: string | null; models_ready: boolean } | null>;
   saveRenderDraft?: (
     ctx: McpAuthContext,
     input: { title: string; plan_id: string | null; spec: unknown },

@@ -109,7 +109,8 @@ export type TunableProp =
   | "hollow"
   | "y"
   | "highlight"
-  | "bg";
+  | "bg"
+  | "behind";
 export type MotionSettings = Record<string, Record<string, StyleTuning>>;
 
 /** The tuned settings stored next to the picks in Gaya baku "motion" (settings.<component>.<style>). */
@@ -267,7 +268,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
     key: "behind_person",
     group: "hook",
     label: "Hook di belakang orang",
-    desc: "Teks hook besar di belakang orang: kepala/badan menutupi sebagian huruf. Shot tanpa orang: teksnya di depan.",
+    desc: "Hook pop dengan opsi Di belakang orang menyala: kepala/badan menutupi sebagian huruf. Shot tanpa orang: teksnya di depan.",
     role: "hook",
     since: "0.1.47",
     needs: [...RENDER_TOOLS, ...MATTING_TOOLS],

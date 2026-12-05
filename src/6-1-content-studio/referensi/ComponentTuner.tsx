@@ -14,6 +14,7 @@ import {
 } from "./agentReel/AgentReel";
 import type { AgentComponent, StyleTuning } from "./agentComponents";
 import {
+  tunedTexts,
   layoutCondensed,
   stackCondensed,
   tunedStyles,
@@ -58,9 +59,12 @@ export default function ComponentTuner({
   tuning,
   isStandard,
   saving,
+  mattingReady = true,
   onSave,
   onClose,
 }: {
+  /** A laptop of this organization can separate the person (Agent with the SAM2+RVM models). */
+  mattingReady?: boolean;
   component: AgentComponent;
   entry: ManifestComponent;
   tuning: Record<string, StyleTuning> | undefined;
@@ -79,14 +83,17 @@ export default function ComponentTuner({
 
   const texts = useMemo<TextItem[]>(
     () =>
-      entry.texts.map((t, i) => {
+      tunedTexts(entry, styles).map((t, i) => {
         const text = words[i]?.trim() || t.text;
         // Word timings belong to the sample sentence; a new sentence lights its words up evenly.
-        return text === t.text ? t : { ...t, text, words: undefined };
+        return text === entry.texts[i]?.text
+          ? t
+          : { ...t, text, words: undefined };
       }),
-    [entry.texts, words],
+    [entry, styles, words],
   );
-  const person = entry.texts.some((t) => t.behind_person);
+  const person = texts.some((t) => t.behind_person);
+  const canBehind = entry.settings.some((s) => s.prop === "behind");
   // What the render draws: for Hook condensed the sliders are maximum sizes and long words shrink to fit.
   const shown =
     entry.key === "hook_condensed_blur" && texts.length === 2
@@ -227,6 +234,22 @@ export default function ComponentTuner({
               </label>
             );
           })}
+          {canBehind && person ? (
+            <div className="hint2 mtune-note">
+              Di belakang orang dipakai untuk hook pembuka. Momen lain (mis.
+              detik 20–24): minta Claude menaruh teks itu di belakang orang saat
+              order video. Kalau shot-nya bukan orang, teksnya otomatis di
+              depan. Siluet ini contoh; di shot dengan dua orang, yang menutupi
+              huruf cuma satu orang. Safari tidak menampilkan siluet.
+              {!mattingReady ? (
+                <b>
+                  {" "}
+                  Laptop Agent belum siap memisahkan orang: sampai siap, teks
+                  ini dirender di depan.
+                </b>
+              ) : null}
+            </div>
+          ) : null}
           {component.key === "hook_condensed_blur" ? (
             <div className="hint2">
               Teks hook yang panjang otomatis dikecilkan saat render supaya muat

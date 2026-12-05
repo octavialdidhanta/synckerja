@@ -1,7 +1,7 @@
 /* eslint-disable */
 // @ts-nocheck
 /**
- * COPY of synckerja-agent remotion/AgentReel.tsx (@ 464d0e6), the exact component the Agent renders with, so
+ * COPY of synckerja-agent remotion/AgentReel.tsx (@ 2b902fa), the exact component the Agent renders with, so
  * Bank Motion Graphic → Atur previews the same pixels. Do not edit here: change it in the Agent, then copy it again
  * (scripts/sync-agent-reel.sh). agentReel.test.ts guards the copy against edits.
  */
@@ -88,6 +88,8 @@ export interface AgentReelProps {
   foreground?: string | null;
   /** Frame of the final video where the foreground WebM starts (it only covers the behind-person window). */
   foregroundFrom?: number;
+  /** One person WebM per behind-person window (Agent 0.1.51+); used instead of foreground when given. */
+  foregrounds?: Array<{ file: string; from: number; frames?: number }>;
   outro?: OutroItem | null;
   [key: string]: unknown;
 }
@@ -458,10 +460,23 @@ function TextLayer({
   );
 }
 
-export const AgentReel: React.FC<AgentReelProps> = ({ video, framesDir, texts, styles, fonts, foreground, foregroundFrom = 0, outro, durationInFrames }) => {
+export const AgentReel: React.FC<AgentReelProps> = ({
+  video,
+  framesDir,
+  texts,
+  styles,
+  fonts,
+  foreground,
+  foregroundFrom = 0,
+  foregrounds,
+  outro,
+  durationInFrames,
+}) => {
   useFonts(fonts);
   const { fps } = useVideoConfig();
-  const hasFg = Boolean(foreground);
+  const layers: Array<{ file: string; from: number; frames?: number }> =
+    foregrounds && foregrounds.length ? foregrounds : foreground ? [{ file: foreground, from: foregroundFrom }] : [];
+  const hasFg = layers.length > 0;
   const behind = hasFg ? texts.filter((t) => t.behind_person) : [];
   const front = hasFg ? texts.filter((t) => !t.behind_person) : texts;
   const outroFrames = outro?.kind === "halftone" ? Math.max(1, Math.round((outro.seconds ?? 1) * fps)) : 0;
@@ -472,11 +487,12 @@ export const AgentReel: React.FC<AgentReelProps> = ({ video, framesDir, texts, s
       <BaseFrame video={video} framesDir={framesDir} />
       {behind.length > 0 ? <TextLayer texts={behind} styles={styles} fps={fps} /> : null}
       {/* OffthreadVideo + transparent: needed so VP9 alpha composites in the Remotion frame buffer. */}
-      {hasFg ? (
-        <Sequence from={foregroundFrom} layout="absolute-fill">
-          <OffthreadVideo src={staticFile(foreground!)} muted transparent style={{ width: "100%", height: "100%" }} />
+      {layers.map((l) => (
+        // The layer ends with its window: past the WebM's last frame the person must not stay on screen.
+        <Sequence key={l.file} from={l.from} durationInFrames={l.frames} layout="absolute-fill">
+          <OffthreadVideo src={staticFile(l.file)} muted transparent style={{ width: "100%", height: "100%" }} />
         </Sequence>
-      ) : null}
+      ))}
       <TextLayer texts={front} styles={styles} fps={fps} />
       {outroFrames > 0 ? (
         <Sequence from={outroFrom} durationInFrames={outroFrames}>
