@@ -488,21 +488,19 @@ describe("ReferenceTab", () => {
     renderTab();
     fireEvent.click(screen.getByText("★ Bank Motion Graphic"));
     const peran = screen.getByRole("group", { name: "Filter peran" });
-    const sumber = screen.getByRole("group", { name: "Filter sumber" });
+    const sumber = screen.getByLabelText("Filter sumber");
     fireEvent.click(within(peran).getByRole("button", { name: /^Penutup/ }));
     expect(screen.getByText("Tombol WhatsApp")).toBeTruthy();
     expect(screen.queryByText("Hook pop")).toBeNull();
     expect(
       screen.queryByText(/Dari referensi, belum ada komponennya/),
     ).toBeNull();
-    fireEvent.click(
-      within(sumber).getByRole("button", { name: /^RenderComp/ }),
-    );
+    fireEvent.change(sumber, { target: { value: "rendercomp" } });
     expect(
       screen.getByText(/Belum ada komponen Penutup dari RenderComp/),
     ).toBeTruthy();
     fireEvent.click(within(peran).getByRole("button", { name: /^Semua/ }));
-    fireEvent.click(within(sumber).getByRole("button", { name: /^Semua/ }));
+    fireEvent.change(sumber, { target: { value: "" } });
     expect(screen.getByText("Hook pop")).toBeTruthy();
     expect(
       screen.getByText(/Dari referensi, belum ada komponennya/),
