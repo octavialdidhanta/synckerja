@@ -640,3 +640,4 @@
 .ck .mtune-act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 .ck .mini.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
 @media (max-width:700px){.ck .mtune{grid-template-columns:1fr}.ck .mtune-player{max-width:240px;justify-self:center;width:100%}}
+.ck .mtune-note{padding:6px 8px;border-radius:6px;background:var(--hover);line-height:1.45}

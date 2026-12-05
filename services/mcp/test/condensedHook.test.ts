@@ -161,3 +161,26 @@ describe("Bank Motion Graphic → Atur settings reach the draft", () => {
     expect(spec.styles.hook!.y).toBeCloseTo(0.5 - ((18 + 40) * 0.22) / 68, 3);
   });
 });
+
+describe("Di belakang orang per line (Hook condensed)", () => {
+  it("only the lines switched on in Atur go behind, only for the opening hook, and no 'behind' leaks into styles", () => {
+    const { spec } = buildDraftSpec(
+      {
+        ...base,
+        texts: [
+          { text: "STOP THE\nHOOK!", start: 0.1, end: 2.3, style: "hook" },
+          { text: "LAGI\nYA", start: 3, end: 4, style: "hook" },
+        ],
+      },
+      { teks, motion: JSON.stringify({ hook: "hook_condensed_blur", settings: { hook_condensed_blur: { hook: { behind: true } } } }) },
+    );
+    const lines = spec.texts.filter((t) => t.style.startsWith("hook"));
+    expect(lines.map((t) => [t.text, Boolean(t.behind_person)])).toEqual([
+      ["STOP THE", false],
+      ["HOOK!", true],
+      ["LAGI", false],
+      ["YA", false],
+    ]);
+    for (const st of Object.values(spec.styles)) expect(st).not.toHaveProperty("behind");
+  });
+});

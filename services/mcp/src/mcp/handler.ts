@@ -959,6 +959,8 @@ export type McpReadDeps = {
   listRenderJobs: (ctx: McpAuthContext, limit: number) => Promise<RenderJobsList>;
   getRenderJob?: (ctx: McpAuthContext, input: { job_id: string | null; plan_id: string | null }) => Promise<RenderJobDetail>;
   getRenderPlanStatus?: (ctx: McpAuthContext, planId: string) => Promise<RenderPlanStatus | null>;
+  /** The organization's Agent: version and person-model readiness (text behind a person). */
+  getAgentMatting?: (ctx: McpAuthContext) => Promise<{ agent_version: string | null; models_ready: boolean } | null>;
   saveRenderDraft?: (
     ctx: McpAuthContext,
     input: { title: string; plan_id: string | null; spec: unknown },
@@ -2117,6 +2119,7 @@ async function runTool(
         },
         deps.saveRenderDraft,
         deps.getRenderPlanStatus,
+        deps.getAgentMatting,
       );
       const claimCheck = await safeClaimCheck(ctx, renderTextParts((draft as { spec?: unknown }).spec), deps);
       return claimCheck ? { ...draft, claim_check: claimCheck } : draft;

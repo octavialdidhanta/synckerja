@@ -57,16 +57,20 @@ describe("motion standar", () => {
     expect(gayaAnimations({ teks: withVariant, motion: '{"subtitle":"subtitle_highlight"}' })).toMatchObject({ sub: "highlight", highlight: "#FF8A00" });
   });
 
-  it("puts hook texts behind the person, unless the caller turns it off", () => {
+  it("puts the opening hook behind the person, unless the caller turns it off", () => {
     const gaya = { teks, motion: '{"hook":"behind_person","subtitle":"subtitle_pop"}' };
     const { spec, warnings } = buildDraftSpec(input, gaya);
-    expect(spec.texts[0]).toMatchObject({ style: "hook", anim: "pop", behind_person: true });
+    expect(spec.texts[0]).toMatchObject({ style: "hook_behind", anim: "pop", behind_person: true });
+    // Behind the person: no black outline; the normal hook style keeps it for hooks in front.
+    expect(spec.styles.hook_behind).not.toHaveProperty("stroke");
+    expect(spec.styles.hook).toHaveProperty("stroke");
     expect(spec.texts[1]).toMatchObject({ style: "sub", anim: "pop" });
     expect(spec.texts[1]).not.toHaveProperty("behind_person");
     expect(warnings.join("\n")).toMatch(/Motion standar dari Bank Motion Graphic: hook di belakang orang, subtitle pop/);
 
     const off = buildDraftSpec({ ...input, texts: [{ ...input.texts[0]!, behind_person: false }] }, gaya);
     expect(off.spec.texts[0]).not.toHaveProperty("behind_person");
+    expect(off.spec.texts[0]!.style).toBe("hook");
   });
 });
 
@@ -85,17 +89,22 @@ describe("hook di belakang orang guard", () => {
   };
   const kinds: Record<string, string> = { "Iga/knife.mp4": "produk", "Sate/woman.mp4": "orang" };
 
-  it("keeps the hook behind the person only on a person scene", () => {
+  it("only the opening hook goes behind, and back to the normal hook look on a product scene", () => {
     const { spec } = buildDraftSpec(two, gaya);
+    expect(spec.texts.find((t) => t.text === "Hook kedua")).not.toHaveProperty("behind_person");
     const moved = guardBehindPerson(spec, () => false, (k) => kinds[k]);
     expect(moved).toEqual([{ text: "AKU ORANG PALING ANTI KAMBING", start: 0, kind: "produk" }]);
-    expect(spec.texts.find((t) => t.text === "Hook kedua")).toMatchObject({ behind_person: true });
     const front = spec.texts.find((t) => t.start === 0)!;
     expect(front).not.toHaveProperty("behind_person");
-    // In front of food the hook gets the black outline back; the one behind the person keeps the preview look.
-    expect(front.style).toBe("hook_front");
-    expect(spec.styles.hook_front).toMatchObject({ stroke: "#000000", stroke_width: 0.14 });
-    expect(spec.styles.hook).not.toHaveProperty("stroke");
+    expect(front.style).toBe("hook");
+    expect(spec.styles.hook).toHaveProperty("stroke");
+  });
+
+  it("a later moment goes behind when the caller asks, and the opening hook stays on a person scene", () => {
+    const later = { ...two, texts: [two.texts[1]!, { ...two.texts[0]!, start: 4, end: 5.5, behind_person: true }] };
+    const { spec } = buildDraftSpec(later, gaya);
+    expect(spec.texts.filter((t) => t.behind_person).map((t) => t.start).sort()).toEqual([3.5, 4]);
+    expect(guardBehindPerson(spec, () => false, (k) => kinds[k])).toEqual([]);
   });
 
   it("leaves a text the caller marked behind_person, and an unknown scene kind", () => {
@@ -103,5 +112,58 @@ describe("hook di belakang orang guard", () => {
     expect(guardBehindPerson(spec, (t) => t.start === 0, (k) => kinds[k])).toEqual([]);
     const fresh = buildDraftSpec(two, gaya).spec;
     expect(guardBehindPerson(fresh, () => false, () => null)).toEqual([]);
+  });
+});
+
+describe("text behind a person vs the organization's laptop", () => {
+  const spec = () =>
+    buildDraftSpec(
+      {
+        ...input,
+        shots: [{ file_key: "Sate/woman.mp4", in: 0, out: 30 }],
+        texts: [
+          { text: "HOOK", start: 0, end: 2.6, style: "hook" as const },
+          { text: "momen 20", start: 20, end: 24, style: "hook" as const, behind_person: true },
+        ],
+      },
+      { teks, motion: '{"hook":"behind_person"}' },
+    ).spec;
+
+  it("windows match the Agent's: one per moment", async () => {
+    const { behindWindows } = await import("../src/tools/render/draft");
+    expect(behindWindows(spec().texts)).toEqual([
+      { start: 0, end: 2.85 },
+      { start: 19.75, end: 24.25 },
+    ]);
+  });
+
+  it("models not ready: every text in front with the normal hook look, and a warning", async () => {
+    const { limitBehindToAgent } = await import("../src/tools/render/draft");
+    const s = spec();
+    const w = limitBehindToAgent(s, { agent_version: "0.1.50", models_ready: false });
+    expect(s.texts.some((t) => t.behind_person)).toBe(false);
+    expect(s.texts[0]!.style).toBe("hook");
+    expect(w.join("\n")).toMatch(/belum siap memisahkan orang/);
+  });
+
+  it("an Agent before 0.1.51 keeps only the first moment; 0.1.51 keeps both; no laptop known leaves it", async () => {
+    const { limitBehindToAgent } = await import("../src/tools/render/draft");
+    const old = spec();
+    expect(limitBehindToAgent(old, { agent_version: "0.1.50", models_ready: true }).join("\n")).toMatch(/butuh Agent 0.1.51/);
+    expect(old.texts.filter((t) => t.behind_person).map((t) => t.start)).toEqual([0]);
+    const now = spec();
+    expect(limitBehindToAgent(now, { agent_version: "0.1.51", models_ready: true })).toEqual([]);
+    expect(now.texts.filter((t) => t.behind_person).map((t) => t.start)).toEqual([0, 20]);
+    const none = spec();
+    expect(limitBehindToAgent(none, null)).toEqual([]);
+    expect(none.texts.filter((t) => t.behind_person)).toHaveLength(2);
+  });
+
+  it("warns past 10 s of text behind the person", () => {
+    const { warnings } = buildDraftSpec(
+      { ...input, texts: [{ text: "lama", start: 0, end: 12, style: "hook" as const, behind_person: true }] },
+      { teks },
+    );
+    expect(warnings.join("\n")).toMatch(/total 12.0 dtk \(lebih dari 10 dtk\)/);
   });
 });

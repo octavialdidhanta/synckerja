@@ -346,6 +346,12 @@
           "min": -0.9,
           "max": 0.9,
           "step": 0.01
+        },
+        {
+          "style": "hook",
+          "prop": "behind",
+          "label": "Di belakang orang",
+          "type": "toggle"
         }
       ]
     },
@@ -422,6 +428,12 @@
           "min": -0.9,
           "max": 0.9,
           "step": 0.01
+        },
+        {
+          "style": "hook",
+          "prop": "behind",
+          "label": "Di belakang orang",
+          "type": "toggle"
         }
       ]
     },
@@ -937,6 +949,18 @@
           "min": -0.9,
           "max": 0.9,
           "step": 0.01
+        },
+        {
+          "style": "hook_top",
+          "prop": "behind",
+          "label": "Baris atas di belakang orang",
+          "type": "toggle"
+        },
+        {
+          "style": "hook",
+          "prop": "behind",
+          "label": "Baris utama di belakang orang",
+          "type": "toggle"
         }
       ]
     },
@@ -944,7 +968,7 @@
       "key": "behind_person",
       "label": "Hook di belakang orang",
       "role": "hook",
-      "desc": "Teks hook besar di belakang orang: kepala/badan menutupi sebagian huruf. Shot tanpa orang: teksnya di depan.",
+      "desc": "Hook pop dengan opsi Di belakang orang menyala: kepala/badan menutupi sebagian huruf. Shot tanpa orang: teksnya di depan.",
       "since": "0.1.47",
       "seconds": 2.5,
       "video": "behind_person.mp4",
@@ -997,6 +1021,12 @@
           "min": -0.9,
           "max": 0.9,
           "step": 0.01
+        },
+        {
+          "style": "big",
+          "prop": "behind",
+          "label": "Di belakang orang",
+          "type": "toggle"
         }
       ]
     }

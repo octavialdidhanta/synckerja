@@ -7,6 +7,7 @@ import type { CatalogTextBlocks } from "../../db/catalog";
 
 export const MOTION_STYLE_KEY = "motion";
 
+/** behind: the component's default for Atur → Di belakang orang (a saved setting wins). */
 export const HOOK_MOTIONS: Record<string, { anim: "pop" | "pop_shake" | "pop_blur"; behind: boolean; font?: "anton"; look?: "condensed" }> = {
   hook_pop_plain: { anim: "pop", behind: false },
   hook_pop: { anim: "pop_shake", behind: false },
@@ -34,6 +35,8 @@ export interface StyleOverride {
   y?: number;
   highlight?: string;
   bg?: string;
+  /** Not a style property: the texts that use this style sit behind the person (Atur → Di belakang orang). */
+  behind?: boolean;
 }
 
 /**
@@ -67,6 +70,7 @@ function cleanOverride(raw: unknown): StyleOverride | null {
   }
   if (r.font === "poppins" || r.font === "instrument-serif" || r.font === "anton") out.font = r.font;
   if (typeof r.hollow === "boolean") out.hollow = r.hollow;
+  if (typeof r.behind === "boolean") out.behind = r.behind;
   return Object.keys(out).length ? out : null;
 }
 
@@ -120,4 +124,11 @@ export function motionStandard(gaya: CatalogTextBlocks): MotionStandard {
     subStyles: componentOverrides(d.settings, subtitle),
     invalid: bad.length ? `komponen tidak dikenal: ${bad.join(", ")}` : null,
   };
+}
+
+/** A style override without the behind flag (what may go into spec.styles). */
+export function styleOnly(o: StyleOverride | undefined | null): Omit<StyleOverride, "behind"> | null {
+  if (!o) return null;
+  const { behind: _behind, ...rest } = o;
+  return Object.keys(rest).length ? rest : null;
 }

@@ -113,7 +113,7 @@ import {
   updateTaskStep,
   setTaskStepCompleted,
 } from "./db/dailyTasks";
-import { applyRenderJob, downloadRenderStill, getRenderDraft, getRenderJob, getRenderPlanStatus, listRenderJobs, previewRenderJob, saveRenderDraft, updateRenderDraft } from "./db/render";
+import { applyRenderJob, downloadRenderStill, getAgentMatting, getRenderDraft, getRenderJob, getRenderPlanStatus, listRenderJobs, previewRenderJob, saveRenderDraft, updateRenderDraft } from "./db/render";
 import {
   applyFootageBan,
   applyFootageClip,
@@ -396,6 +396,7 @@ const app = createApp({
   listRenderJobs: (ctx, limit) => listRenderJobs(admin, ctx, limit),
   getRenderJob: (ctx, input) => getRenderJob(admin, ctx, input),
   getRenderPlanStatus: (ctx, planId) => getRenderPlanStatus(admin, ctx, planId),
+  getAgentMatting: (ctx) => getAgentMatting(admin, ctx),
   saveRenderDraft: (ctx, input) => saveRenderDraft(admin, ctx, input),
   getRenderDraft: (ctx, draftId) => getRenderDraft(admin, ctx, draftId),
   downloadRenderStill: (ctx, storagePath) => downloadRenderStill(admin, ctx, storagePath),

@@ -163,3 +163,14 @@ export function getRenderJob(
     p_plan_id: input.plan_id,
   });
 }
+
+/** The organization's most recently seen Agent: version and whether the person models are ready (null: no laptop). */
+export function getAgentMatting(
+  admin: SupabaseClient,
+  ctx: Session,
+): Promise<{ agent_version: string | null; models_ready: boolean } | null> {
+  return callJson<{ agent_version: string | null; models_ready: boolean } | null>(admin, "mcp_render_agent_matting", {
+    p_user_id: ctx.userId,
+    p_organization_id: ctx.organizationId,
+  });
+}
