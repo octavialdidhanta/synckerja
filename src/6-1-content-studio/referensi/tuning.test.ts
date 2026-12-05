@@ -160,3 +160,26 @@ describe("Atur: Di belakang orang", () => {
     expect(tuningDiff(c, mainBehind)).toEqual({ hook: { behind: true } });
   });
 });
+
+describe("tunedTexts labels", () => {
+  it("draws judul like the draft: menu_label from the left, not a centred typewriter", async () => {
+    const { tunedTexts } = await import("./tuning");
+    const entry = {
+      key: "judul_ketik",
+      label: "Judul diketik",
+      seconds: 3,
+      styles: { judul: { size: 13 } },
+      texts: [
+        {
+          text: "Sop Sumsum Kambing",
+          start: 0,
+          end: 3,
+          style: "judul",
+          anim: "typewriter" as const,
+        },
+      ],
+      settings: [],
+    } as never;
+    expect(tunedTexts(entry, {})[0]!.anim).toBe("menu_label");
+  });
+});
