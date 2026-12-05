@@ -9,6 +9,7 @@ import { CTA_AGENT_VERSION, ctaStyles, ctaTexts, ctaWaInput } from "./ctaWa";
 import type { McpAuthContext } from "../../authz/context";
 import type { CatalogTextBlocks } from "../../db/catalog";
 import { renderSpecV1, specDuration, type RenderSpecV1 } from "./renderSpec";
+import { applyCondensedHook } from "./condensedHook";
 import { HOOK_MOTIONS, motionStandard, SUBTITLE_MOTIONS } from "./motionStandard";
 import { checkSpec, footageFindings, referenceFindings } from "./specChecks";
 import { autoShots } from "./autoShots";
@@ -250,6 +251,8 @@ export function gayaAnimations(gaya: CatalogTextBlocks): {
   hookBehind: boolean;
   /** Font the Motion standar hook needs (Hook condensed + blur: Anton), else null = Gaya teks font. */
   hookFont: "anton" | null;
+  /** The component's own look the draft applies to hook texts (condensed: see condensedHook.ts). */
+  hookLook: "condensed" | null;
   sub: "pop" | "highlight" | "none";
   highlight: string | null;
   source: { hook: "motion" | "teks"; sub: "motion" | "teks" };
@@ -272,6 +275,7 @@ export function gayaAnimations(gaya: CatalogTextBlocks): {
     hook: hookPick ? hookPick.anim : /getar|shake/i.test(gayaLine(teks, /^\s*-?\s*hook/i)) ? "pop_shake" : "pop",
     hookBehind: hookPick ? hookPick.behind : false,
     hookFont: hookPick?.font ?? null,
+    hookLook: hookPick?.look ?? null,
     sub,
     highlight: sub === "highlight" ? (lit ?? "#FFD640") : null,
     source: { hook: m.hook ? "motion" : "teks", sub: m.subtitle ? "motion" : "teks" },
@@ -338,9 +342,14 @@ export function buildDraftSpec(
   const anims = gayaAnimations(gaya);
   if (anims.highlight && styles.sub) styles.sub.highlight = anims.highlight;
   if (anims.hookFont && styles.hook) styles.hook.font = anims.hookFont;
+  // Text behind the person has no black outline in its Bank preview (the person is the contrast).
+  if (anims.hookBehind && styles.hook) {
+    delete styles.hook.stroke;
+    delete styles.hook.stroke_width;
+  }
   const defaultAnim = (style: string) =>
     style === "hook" ? anims.hook : style === "sub" ? anims.sub : style === "info" ? ("slide" as const) : ("pop" as const);
-  const texts = (input.texts ?? []).map((t) => {
+  const baseTexts = (input.texts ?? []).map((t) => {
     const style = (t.style ?? "sub") as string;
     const menu = style === "menu" || style === "judul";
     if (menu && t.anim) warnings.push(`style "${style}" mengunci animasi menu_label; anim yang dikirim diabaikan.`);
@@ -355,10 +364,14 @@ export function buildDraftSpec(
       ...((t.behind_person ?? (style === "hook" && anims.hookBehind)) ? { behind_person: true as const } : {}),
     };
   });
+  // Hook condensed + blur carries its whole look (two Anton lines, hollow top line, no black outline), not only the
+  // animation; hook texts sent with another anim keep the Gaya teks look.
+  const hookColor = styles.hook?.color ?? "#FFD640";
+  const texts = anims.hookLook === "condensed" ? applyCondensedHook(styles, baseTexts, hookColor) : baseTexts;
   if (anims.invalid) warnings.push(`Motion standar diabaikan: ${anims.invalid}.`);
   if (anims.source.hook === "motion" || anims.source.sub === "motion") {
     warnings.push(
-      `Motion standar dari Bank Motion Graphic: hook ${anims.hookBehind ? "di belakang orang" : anims.hook}${anims.hookFont ? ` (font ${anims.hookFont}, Agent 0.1.48+; styles.hook bisa ditambah hollow:true untuk huruf outline)` : ""}, subtitle ${anims.sub}.`,
+      `Motion standar dari Bank Motion Graphic: hook ${anims.hookBehind ? "di belakang orang" : anims.hook}${anims.hookLook === "condensed" ? " (tampilan komponen: baris atas putih huruf outline, baris utama besar Anton warna hook, tanpa outline hitam; Agent 0.1.48+)" : ""}, subtitle ${anims.sub}.`,
     );
   }
   if (texts.some((t) => t.behind_person)) {
@@ -464,6 +477,14 @@ export function guardBehindPerson(
     }
     if (kind && kind !== "orang") {
       delete t.behind_person;
+      // Behind the person the hook has no outline (the component look); in front of food it needs one to stay readable,
+      // like the plain hook pop.
+      const st = spec.styles[t.style];
+      if (st && !st.stroke) {
+        const front = `${t.style}_front`;
+        spec.styles[front] = { ...st, stroke: "#000000", stroke_width: 0.14 };
+        t.style = front;
+      }
       moved.push({ text: t.text, start: t.start, kind });
     }
   }

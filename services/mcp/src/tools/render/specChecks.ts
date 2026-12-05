@@ -140,7 +140,7 @@ const GAYA_RULES: GayaRule[] = [
       const menus = spec.texts.filter((t) => t.style === "menu");
       const out: string[] = [];
       for (const t of spec.texts) {
-        if (t.style === "menu" || t.style === "hook") continue;
+        if (t.style === "menu" || t.style.startsWith("hook")) continue;
         const hit = menus.find((m) => overlaps(t, m));
         if (hit) out.push(`"${t.text}" (${t.start}-${t.end}s) tampil bersamaan dengan label menu "${hit.text}"; subtitle disembunyikan selama label menu.`);
       }
@@ -208,6 +208,8 @@ const GAYA_RULES: GayaRule[] = [
           if (Math.min(a.t.end, b.t.end) - Math.max(a.t.start, b.t.start) < 0.1) continue;
           const pair = [a.t.style, b.t.style].sort().join("+");
           if (pair === "menu+sub") continue;
+          // The two lines of Hook condensed + blur (hook_top over hook) sit tight on purpose, like the Bank preview.
+          if (a.t.style === `${b.t.style}_top` || b.t.style === `${a.t.style}_top`) continue;
           const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
           const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
           if (w > 4 && h > 4) {

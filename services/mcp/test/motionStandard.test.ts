@@ -41,8 +41,13 @@ describe("motion standar", () => {
 
   it("Hook condensed + blur sets Anton and pop_blur on the hook", () => {
     const { spec } = buildDraftSpec(input, { teks, motion: '{"hook":"hook_condensed_blur"}' });
-    expect(spec.texts[0]).toMatchObject({ style: "hook", anim: "pop_blur" });
+    expect(spec.texts.map((t) => [t.style, t.anim])).toEqual([
+      ["hook_top", "pop_blur"],
+      ["hook", "pop_blur"],
+      ["sub", "none"],
+    ]);
     expect(spec.styles.hook).toMatchObject({ font: "anton" });
+    expect(spec.styles.hook).not.toHaveProperty("stroke");
   });
 
   it("takes the lit colour from the variant line that describes the spoken word", () => {
@@ -83,7 +88,12 @@ describe("hook di belakang orang guard", () => {
     const moved = guardBehindPerson(spec, () => false, (k) => kinds[k]);
     expect(moved).toEqual([{ text: "AKU ORANG PALING ANTI KAMBING", start: 0, kind: "produk" }]);
     expect(spec.texts.find((t) => t.text === "Hook kedua")).toMatchObject({ behind_person: true });
-    expect(spec.texts.find((t) => t.start === 0 && t.style === "hook")).not.toHaveProperty("behind_person");
+    const front = spec.texts.find((t) => t.start === 0)!;
+    expect(front).not.toHaveProperty("behind_person");
+    // In front of food the hook gets the black outline back; the one behind the person keeps the preview look.
+    expect(front.style).toBe("hook_front");
+    expect(spec.styles.hook_front).toMatchObject({ stroke: "#000000", stroke_width: 0.14 });
+    expect(spec.styles.hook).not.toHaveProperty("stroke");
   });
 
   it("leaves a text the caller marked behind_person, and an unknown scene kind", () => {

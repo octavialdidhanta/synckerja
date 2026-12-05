@@ -1,0 +1,99 @@
+/**
+ * Motion standar "Hook condensed + blur" (Bank Motion Graphic): the look the Agent preview shows, not only its
+ * animation. The hook becomes two lines in Anton: a small white hollow top line and a big main line in the brand's
+ * hook colour, no black outline, the main line popping in 0.1 s after the top one, both leaving with a blur.
+ *
+ * CONDENSED_LOOK must stay equal to the hook_condensed_blur preview in synckerja-agent src/previews/components.ts
+ * (public/agent-previews/manifest.json carries its styles; condensedHook.test.ts compares them).
+ */
+import type { RenderSpecV1 } from "./renderSpec";
+
+type Style = RenderSpecV1["styles"][string];
+type Text = RenderSpecV1["texts"][number];
+
+export const CONDENSED_LOOK = {
+  top: { size: 22, font: "anton", color: "#FFFFFF", hollow: true, y: 0.58 },
+  main: { size: 46, font: "anton", y: 0.36 },
+  /** seconds the main line starts after the top line */
+  stagger: 0.1,
+} as const;
+
+/** Anton advance widths in em for ASCII 32..126 (assets/fonts/Anton-Regular.ttf, hmtx / unitsPerEm). */
+const ANTON_ASCII_EM = [
+  0.234, 0.229, 0.429, 0.546, 0.462, 1.057, 0.52, 0.214, 0.291, 0.291, 0.452, 0.355, 0.236, 0.311, 0.229, 0.405, 0.494,
+  0.331, 0.494, 0.494, 0.494, 0.494, 0.494, 0.494, 0.494, 0.494, 0.242, 0.245, 0.321, 0.311, 0.321, 0.492, 0.864,
+  0.485, 0.479, 0.474, 0.493, 0.412, 0.399, 0.485, 0.499, 0.227, 0.466, 0.472, 0.397, 0.746, 0.498, 0.486, 0.472,
+  0.494, 0.477, 0.461, 0.396, 0.474, 0.469, 0.712, 0.484, 0.446, 0.41, 0.318, 0.405, 0.318, 0.474, 0.365, 0.317,
+  0.483, 0.501, 0.491, 0.498, 0.488, 0.28, 0.504, 0.505, 0.243, 0.263, 0.491, 0.248, 0.758, 0.499, 0.497, 0.501,
+  0.498, 0.347, 0.475, 0.305, 0.499, 0.461, 0.696, 0.459, 0.461, 0.386, 0.34, 0.216, 0.34, 0.493,
+];
+
+export function antonWidthEm(text: string): number {
+  let em = 0;
+  for (const ch of text) {
+    const c = ch.codePointAt(0) ?? 0;
+    // Outside ASCII (accents, emoji): count a wide letter so the estimate never runs short.
+    em += c >= 32 && c <= 126 ? ANTON_ASCII_EM[c - 32] : 0.75;
+  }
+  return em;
+}
+
+const MAX_WIDTH = 0.88;
+/** Room for one line: max_width of the frame minus a little for the hollow outline and the pop overshoot. */
+const LINE_PX = MAX_WIDTH * 1080 * 0.94;
+/** Gap between the line centres per px of (top + main) font size, measured from the preview (22/46 → y 0.58/0.36). */
+const CENTRE_GAP_PER_PX = ((CONDENSED_LOOK.top.y - CONDENSED_LOOK.main.y) * 960) / ((CONDENSED_LOOK.top.size + CONDENSED_LOOK.main.size) * 6.5);
+
+/** Biggest size up to cap that keeps the line on one line. */
+export function fitAntonSize(line: string, cap: number): number {
+  const em = antonWidthEm(line);
+  if (em <= 0) return cap;
+  return Math.max(6, Math.min(cap, Math.floor(LINE_PX / (em * 6.5))));
+}
+
+/** Top and main line: the writer's line break when there is one (the last line is the main one), else the last word. */
+export function splitCondensed(text: string): { top: string | null; main: string } {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length >= 2) return { top: lines.slice(0, -1).join(" "), main: lines[lines.length - 1] };
+  const words = (lines[0] ?? text.trim()).split(/\s+/).filter(Boolean);
+  if (words.length < 2) return { top: null, main: words.join(" ") };
+  return { top: words.slice(0, -1).join(" "), main: words[words.length - 1] };
+}
+
+/**
+ * Rewrites the hook texts that carry anim pop_blur into the condensed look. Each hook gets its own pair of styles
+ * (hook / hook_top for the first, hook_2 / hook_2_top …) because the sizes follow its own words.
+ */
+export function applyCondensedHook(styles: RenderSpecV1["styles"], texts: Text[], hookColor: string): Text[] {
+  const out: Text[] = [];
+  let n = 0;
+  for (const t of texts) {
+    if (t.style !== "hook" || t.anim !== "pop_blur") {
+      out.push(t);
+      continue;
+    }
+    n++;
+    const name = n === 1 ? "hook" : `hook_${n}`;
+    const { top, main } = splitCondensed(t.text);
+    const mainSize = fitAntonSize(main, CONDENSED_LOOK.main.size);
+    const topSize = top ? fitAntonSize(top, Math.min(CONDENSED_LOOK.top.size, Math.round(mainSize * 0.6))) : 0;
+    const topY = CONDENSED_LOOK.top.y;
+    const mainY = top ? +(topY - ((topSize + mainSize) * 6.5 * CENTRE_GAP_PER_PX) / 960).toFixed(3) : CONDENSED_LOOK.main.y;
+    const mainStyle: Style = { size: mainSize, font: "anton", color: hookColor, y: mainY, max_width: MAX_WIDTH };
+    styles[name] = mainStyle;
+    if (top) {
+      styles[`${name}_top`] = {
+        size: topSize,
+        font: "anton",
+        color: CONDENSED_LOOK.top.color,
+        hollow: true,
+        y: topY,
+        max_width: MAX_WIDTH,
+      };
+      out.push({ ...t, text: top, style: `${name}_top` });
+    }
+    const start = top ? Math.min(t.start + CONDENSED_LOOK.stagger, t.end - 0.2) : t.start;
+    out.push({ ...t, text: main, style: name, start: +Math.max(t.start, start).toFixed(3) });
+  }
+  return out;
+}
