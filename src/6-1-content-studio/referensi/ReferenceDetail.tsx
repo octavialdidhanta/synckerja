@@ -544,8 +544,9 @@ function ComponentCard({
   const play = (e: React.SyntheticEvent<HTMLVideoElement>) =>
     void e.currentTarget.play().catch(() => undefined);
   const stop = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    // load() rewinds and shows the poster again; frame 0 is often still empty (the text pops in after 0.1 s).
     e.currentTarget.pause();
-    e.currentTarget.currentTime = 0;
+    e.currentTarget.load();
   };
   return (
     <div className={"mcard" + (isStandard ? " std" : "")}>
