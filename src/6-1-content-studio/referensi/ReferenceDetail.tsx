@@ -6,7 +6,13 @@ import {
   componentFor,
   componentPreview,
   componentStatus,
+  COMPONENT_GROUPS,
+  COMPONENT_SOURCES,
+  componentSource,
+  filterComponents,
   type AgentComponent,
+  type ComponentGroup,
+  type ComponentSource,
   type Laptop,
   type MotionPicks,
   type MotionStatus,
@@ -400,15 +406,35 @@ export function MotionBank({
       onStandard={() => onStandard(c)}
     />
   );
-  const section = (title: string, hint: string, list: AgentComponent[]) => (
-    <section className="mlib-sec">
-      <div className="mlib-h">
-        <span className="gt">{title}</span>
-        <span className="hint2 inl">{hint}</span>
-      </div>
-      <div className="mlib">{list.map(cardOf)}</div>
-    </section>
+  const [group, setGroup] = useState<ComponentGroup | null>(null);
+  const [source, setSource] = useState<ComponentSource | null>(null);
+  const shown = filterComponents(AGENT_COMPONENTS, group, source);
+  const groupCount = (g: ComponentGroup | null) =>
+    filterComponents(AGENT_COMPONENTS, g, source).length;
+  const sourceCount = (src: ComponentSource | null) =>
+    filterComponents(AGENT_COMPONENTS, group, src).length;
+  const chip = (
+    on: boolean,
+    label: string,
+    count: number,
+    pick: () => void,
+  ) => (
+    <button
+      key={label}
+      type="button"
+      className={"mchip" + (on ? " on" : "")}
+      aria-pressed={on}
+      onClick={pick}
+    >
+      {label}
+      <span className="n">{count}</span>
+    </button>
   );
+  const sections = COMPONENT_GROUPS.filter((g) => !group || g.group === group)
+    .map((g) => ({ ...g, list: shown.filter((c) => c.group === g.group) }))
+    .filter((g) => g.list.length > 0);
+  const sourceLabel = COMPONENT_SOURCES.find((x) => x.source === source)?.label;
+  const groupLabel = COMPONENT_GROUPS.find((x) => x.group === group)?.label;
   return (
     <>
       <h2>★ Bank Motion Graphic</h2>
@@ -418,37 +444,71 @@ export function MotionBank({
         Pilih satu <b>standar</b> untuk Hook dan Subtitle, draft video
         berikutnya otomatis pakai itu.
       </div>
-      {MOTION_ROLES.map(({ role, label }) => (
-        <div key={role}>
-          {section(
-            label,
-            "pilih satu standar",
-            AGENT_COMPONENTS.filter((c) => c.role === role),
-          )}
-        </div>
-      ))}
-      {section(
-        "Otomatis",
-        "dipakai sesuai elemennya",
-        AGENT_COMPONENTS.filter((c) => !c.role),
-      )}
-      <section className="mlib-sec">
-        <div className="mlib-h">
-          <span className="gt">
-            Dari referensi, belum ada komponennya ({backlog.length})
-          </span>
-          <span className="hint2 inl">
-            Jadiin standar = bikin task &quot;Bikin komponen&quot;.
-          </span>
-        </div>
-        {backlog.length ? (
-          backlog.map((o) => card(o.r, o.x))
-        ) : (
-          <div className="hint2">
-            Semua motion referensi sudah ada komponennya.
-          </div>
+      <div className="mfilter" role="group" aria-label="Filter peran">
+        <span className="lbl">Peran</span>
+        {chip(group === null, "Semua", groupCount(null), () => setGroup(null))}
+        {COMPONENT_GROUPS.map((g) =>
+          chip(group === g.group, g.label, groupCount(g.group), () =>
+            setGroup(g.group),
+          ),
         )}
-      </section>
+      </div>
+      <div className="mfilter" role="group" aria-label="Filter sumber">
+        <span className="lbl">Sumber</span>
+        {chip(source === null, "Semua", sourceCount(null), () =>
+          setSource(null),
+        )}
+        {COMPONENT_SOURCES.map((x) =>
+          chip(source === x.source, x.label, sourceCount(x.source), () =>
+            setSource(x.source),
+          ),
+        )}
+      </div>
+      {sections.length ? (
+        sections.map((g) => {
+          const pickable = MOTION_ROLES.some((r) => r.role === g.group);
+          return (
+            <section className="mlib-sec" key={g.group}>
+              <div className="mlib-h">
+                <span className="gt">{g.label}</span>
+                <span className="hint2 inl">
+                  {pickable
+                    ? "pilih satu standar"
+                    : "dipakai otomatis sesuai elemennya"}
+                </span>
+              </div>
+              <div className="mlib">{g.list.map(cardOf)}</div>
+            </section>
+          );
+        })
+      ) : (
+        <div className="mlib-empty">
+          Belum ada komponen{groupLabel ? ` ${groupLabel}` : ""}
+          {sourceLabel ? ` dari ${sourceLabel}` : ""}.{" "}
+          {source && source !== "bawaan"
+            ? "Komponen dari pustaka ini muncul di sini setelah dipasang ke Agent."
+            : null}
+        </div>
+      )}
+      {group === null && source === null ? (
+        <section className="mlib-sec">
+          <div className="mlib-h">
+            <span className="gt">
+              Dari referensi, belum ada komponennya ({backlog.length})
+            </span>
+            <span className="hint2 inl">
+              Jadiin standar = bikin task &quot;Bikin komponen&quot;.
+            </span>
+          </div>
+          {backlog.length ? (
+            backlog.map((o) => card(o.r, o.x))
+          ) : (
+            <div className="hint2">
+              Semua motion referensi sudah ada komponennya.
+            </div>
+          )}
+        </section>
+      ) : null}
     </>
   );
 }
@@ -499,6 +559,14 @@ function ComponentCard({
         <div className="mcard-title" title={c.label}>
           {c.label}
         </div>
+        {componentSource(c) !== "bawaan" ? (
+          <span className="mcard-src">
+            {
+              COMPONENT_SOURCES.find((x) => x.source === componentSource(c))
+                ?.label
+            }
+          </span>
+        ) : null}
         {isStandard && role ? (
           <span className="st ok">✓ Standar {role.label}</span>
         ) : null}
