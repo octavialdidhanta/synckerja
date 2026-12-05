@@ -90,7 +90,7 @@ export function BriefVoiceProvider({
   const { organizationId } = useCurrentOrg();
   const queryClient = useQueryClient();
   const settingsQuery = useQuery({
-    queryKey: ["voice-ai-config", organizationId],
+    queryKey: ["voice-ai-config", organizationId, "brief"],
     enabled: Boolean(organizationId),
     queryFn: async () => {
       const { data, error } = await supabase
@@ -481,7 +481,7 @@ function VoiceDialog({
       .maybeSingle();
     if (toneError) throw toneError;
     if (!savedTone) throw new Error(t("voiceAi.confirm.toneSaveFailed", "The voice tone could not be saved."));
-    queryClient.setQueryData(["voice-ai-config", organizationId], (current: VoiceSettings | null | undefined) => (
+    queryClient.setQueryData(["voice-ai-config", organizationId, "brief"], (current: VoiceSettings | null | undefined) => (
       current ? { ...current, stability: tone.nextStability, similarity_boost: tone.nextSimilarity, auto_tag: tone.nextAutoTag } : current
     ));
     return tone;

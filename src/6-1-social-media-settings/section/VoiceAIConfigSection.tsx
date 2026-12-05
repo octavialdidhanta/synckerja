@@ -56,7 +56,7 @@ export const VoiceAIConfigSection: React.FC = () => {
   const { organizationId } = useCurrentOrg();
   const queryClient = useQueryClient();
   const { data: configRow, isPending } = useQuery({
-    queryKey: ["voice-ai-config", organizationId],
+    queryKey: ["voice-ai-config", organizationId, "settings"],
     enabled: Boolean(organizationId),
     queryFn: async () => {
       const { data, error } = await supabase
@@ -131,19 +131,16 @@ export const VoiceAIConfigSection: React.FC = () => {
         speed: nextSpeed,
         daily_limit: nextLimit,
       };
-      let rowId = configRow?.id ?? null;
-      if (rowId) {
-        const { error } = await supabase.from("organization_voice_ai_config").update(payload).eq("id", rowId);
-        if (error) throw error;
-      } else {
-        const { data, error } = await supabase
-          .from("organization_voice_ai_config")
-          .insert({ ...payload, organization_id: organizationId, api_key_configured: false })
-          .select("id")
-          .single();
-        if (error) throw error;
-        rowId = data.id as string;
-      }
+      // One row per organization (uq_organization_voice_ai_config): upsert on organization_id so a
+      // stale or partial cached row can never turn a save into a duplicate insert (HTTP 409).
+      // api_key_configured is left out: it defaults to false on insert and stays untouched on update.
+      const { data: savedRow, error: saveError } = await supabase
+        .from("organization_voice_ai_config")
+        .upsert({ ...payload, organization_id: organizationId }, { onConflict: "organization_id" })
+        .select("id")
+        .single();
+      if (saveError) throw saveError;
+      const rowId = savedRow.id as string;
       // The key itself goes through the owner/admin-only RPC; the browser can never read it back.
       if (apiKeyInput.trim()) await setConnectionSecret("voice_ai_elevenlabs", rowId, apiKeyInput.trim());
       setApiKeyInput("");
