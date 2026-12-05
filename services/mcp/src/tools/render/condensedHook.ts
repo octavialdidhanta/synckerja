@@ -12,7 +12,8 @@ type Style = RenderSpecV1["styles"][string];
 type Text = RenderSpecV1["texts"][number];
 
 export const CONDENSED_LOOK = {
-  top: { size: 22, font: "anton", color: "#FFFFFF", hollow: true, y: 0.58 },
+  /** stroke_width: hollow letters show the whole outline (AgentReel draws 2× it); 0.01 ≈ 2.5 px at size 22. */
+  top: { size: 22, font: "anton", color: "#FFFFFF", hollow: true, stroke_width: 0.01, y: 0.58 },
   main: { size: 46, font: "anton", y: 0.36 },
   /** seconds the main line starts after the top line */
   stagger: 0.1,
@@ -66,7 +67,7 @@ export function splitCondensed(text: string): { top: string | null; main: string
  */
 export interface CondensedLook {
   /** sizeSet: the size came from Atur, so it is not tied to 60% of the main line. */
-  top: { size: number; sizeSet: boolean; color: string; hollow: boolean; y: number; stroke?: string; stroke_width?: number };
+  top: { size: number; sizeSet: boolean; color: string; hollow: boolean; y: number; stroke?: string; stroke_width: number };
   main: { size: number; color: string; y: number; stroke?: string; stroke_width?: number };
 }
 
@@ -84,7 +85,8 @@ export function condensedLook(
       color: t.color ?? CONDENSED_LOOK.top.color,
       hollow: t.hollow ?? CONDENSED_LOOK.top.hollow,
       y: t.y ?? CONDENSED_LOOK.top.y,
-      ...(t.stroke ? { stroke: t.stroke, stroke_width: t.stroke_width ?? 0.035 } : {}),
+      stroke_width: t.stroke_width ?? CONDENSED_LOOK.top.stroke_width,
+      ...(t.stroke ? { stroke: t.stroke } : {}),
     },
     main: {
       size: m.size ?? CONDENSED_LOOK.main.size,
@@ -132,7 +134,7 @@ export function applyCondensedHook(
         size: topSize,
         font: "anton",
         color: look.top.color,
-        ...(look.top.hollow ? { hollow: true } : {}),
+        ...(look.top.hollow ? { hollow: true, stroke_width: look.top.stroke_width } : {}),
         y: topY,
         max_width: MAX_WIDTH,
         ...(look.top.stroke ? { stroke: look.top.stroke, stroke_width: look.top.stroke_width } : {}),

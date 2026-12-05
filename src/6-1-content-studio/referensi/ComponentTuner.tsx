@@ -214,7 +214,13 @@ export default function ComponentTuner({
                       onChange={(e) => set(s, Number(e.target.value))}
                     />
                     <output>
-                      {Number(v).toFixed(s.step && s.step < 1 ? 2 : 0)}
+                      {Number(v).toFixed(
+                        s.step && s.step < 0.01
+                          ? 3
+                          : s.step && s.step < 1
+                            ? 2
+                            : 0,
+                      )}
                     </output>
                   </span>
                 )}

@@ -32,7 +32,7 @@ describe("Motion standar draft looks like its Bank preview", () => {
     expect(hooks.map((t) => [t.text, t.anim, t.start])).toEqual(p.texts.map((t) => [t.text, t.anim, t.start]));
     const [topP, mainP] = p.texts.map((t) => p.styles[t.style]!);
     const [topD, mainD] = hooks.map((t) => spec.styles[t.style]!);
-    for (const k of ["size", "font", "color", "hollow", "y", "stroke"] as const) {
+    for (const k of ["size", "font", "color", "hollow", "y", "stroke", "stroke_width"] as const) {
       expect(topD?.[k], `top ${k}`).toEqual(topP?.[k]);
       expect(mainD?.[k], `main ${k}`).toEqual(mainP?.[k]);
     }
