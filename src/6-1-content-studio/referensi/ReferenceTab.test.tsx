@@ -163,6 +163,21 @@ vi.mock("../shots/useShotSave", () => ({
     },
   }),
 }));
+vi.mock("./ComponentTuner", () => ({
+  default: (p: {
+    component: { label: string };
+    onSave: (t: unknown) => void;
+  }) => (
+    <div role="dialog" aria-label={`Atur ${p.component.label}`}>
+      <button
+        type="button"
+        onClick={() => p.onSave({ hook: { color: "#FF5500" } })}
+      >
+        Simpan tes
+      </button>
+    </div>
+  ),
+}));
 vi.mock("./useStyleData", () => ({
   STYLE_BOXES: [
     { key: "vo", label: "Gaya VO / naskah" },
@@ -242,6 +257,21 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.endsWith("/agent-previews/manifest.json"))
+        return new Response(
+          JSON.stringify({
+            components: [
+              {
+                key: "hook_pop",
+                seconds: 2.5,
+                styles: { hook: { size: 16 } },
+                texts: [],
+                settings: [],
+              },
+            ],
+          }),
+          { status: 200 },
+        );
       if (url.endsWith("/health"))
         return new Response(JSON.stringify({ ok: true }), { status: 200 });
       if (url.includes("/referensi/list"))
@@ -505,6 +535,25 @@ describe("ReferenceTab", () => {
     expect(
       screen.getByText(/Dari referensi, belum ada komponennya/),
     ).toBeTruthy();
+  });
+
+  it("Bank Motion Graphic: Atur saves the tuning with the pick", async () => {
+    renderTab();
+    fireEvent.click(screen.getByText("★ Bank Motion Graphic"));
+    fireEvent.click(screen.getByLabelText("Atur Hook pop + getar"));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Atur Hook pop + getar",
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("Simpan tes"));
+    });
+    expect(styleSaves).toEqual([
+      {
+        key: "motion",
+        body: '{"hook":"hook_pop","settings":{"hook_pop":{"hook":{"color":"#FF5500"}}}}',
+      },
+    ]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("shows a box's older versions and restores one into the editor before saving", async () => {

@@ -9,7 +9,7 @@ import { CTA_AGENT_VERSION, ctaStyles, ctaTexts, ctaWaInput } from "./ctaWa";
 import type { McpAuthContext } from "../../authz/context";
 import type { CatalogTextBlocks } from "../../db/catalog";
 import { renderSpecV1, specDuration, type RenderSpecV1 } from "./renderSpec";
-import { applyCondensedHook } from "./condensedHook";
+import { applyCondensedHook, condensedLook } from "./condensedHook";
 import { HOOK_MOTIONS, motionStandard, SUBTITLE_MOTIONS } from "./motionStandard";
 import { checkSpec, footageFindings, referenceFindings } from "./specChecks";
 import { autoShots } from "./autoShots";
@@ -367,7 +367,21 @@ export function buildDraftSpec(
   // Hook condensed + blur carries its whole look (two Anton lines, hollow top line, no black outline), not only the
   // animation; hook texts sent with another anim keep the Gaya teks look.
   const hookColor = styles.hook?.color ?? "#FFD640";
-  const texts = anims.hookLook === "condensed" ? applyCondensedHook(styles, baseTexts, hookColor) : baseTexts;
+  const m = motionStandard(gaya);
+  // Bank Motion Graphic → Atur: the brand's own tuning of the picked components.
+  const hookOver = m.hookStyles ?? null;
+  const subOver = m.subStyles?.sub ?? null;
+  if (anims.hookLook !== "condensed" && hookOver?.hook && styles.hook) Object.assign(styles.hook, hookOver.hook);
+  if (subOver && styles.sub) Object.assign(styles.sub, subOver);
+  const texts =
+    anims.hookLook === "condensed"
+      ? applyCondensedHook(styles, baseTexts, hookColor, condensedLook(hookColor, hookOver))
+      : baseTexts;
+  if (hookOver || subOver) {
+    warnings.push(
+      `Setelan Atur dari Bank Motion Graphic dipakai (${[hookOver ? "hook" : "", subOver ? "subtitle" : ""].filter(Boolean).join(", ")}).`,
+    );
+  }
   if (anims.invalid) warnings.push(`Motion standar diabaikan: ${anims.invalid}.`);
   if (anims.source.hook === "motion" || anims.source.sub === "motion") {
     warnings.push(

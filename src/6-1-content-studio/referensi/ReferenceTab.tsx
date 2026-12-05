@@ -14,6 +14,9 @@ import {
   MOTION_STYLE_KEY,
   motionStatus,
   parseMotionPicks,
+  parseMotionSettings,
+  motionBody,
+  type StyleTuning,
   type AgentComponent,
   type Laptop,
 } from "./agentComponents";
@@ -31,11 +34,25 @@ import {
   type RefMotion,
   type Reference,
 } from "./referenceData";
-import { loadReferensiFolder, referensiPlayUrl, referensiRootLabel, type ReferensiRoot } from "./referensiPlay";
+import {
+  loadReferensiFolder,
+  referensiPlayUrl,
+  referensiRootLabel,
+  type ReferensiRoot,
+} from "./referensiPlay";
 import { StyleBoxes } from "./StyleBoxes";
-import { formatToneBody, parseToneBody, withMeasuredSwatches, type Tone } from "./tone";
+import {
+  formatToneBody,
+  parseToneBody,
+  withMeasuredSwatches,
+  type Tone,
+} from "./tone";
 import { sampleFrameColorsFromUrl } from "./toneSample";
-import { useReferenceData, useReferenceJobs, useReferenceReview } from "./useReferenceData";
+import {
+  useReferenceData,
+  useReferenceJobs,
+  useReferenceReview,
+} from "./useReferenceData";
 import { useStyleData, useStyleSave } from "./useStyleData";
 import { MotionBank, RefDetail, RefVideo, type Jump } from "./ReferenceDetail";
 
@@ -43,7 +60,12 @@ interface Props {
   headLeft: React.ReactNode;
 }
 
-type Sel = { kind: "gaya" } | { kind: "mg" } | { kind: "bank" } | { kind: "ref"; id: string } | { kind: "new"; file: string };
+type Sel =
+  | { kind: "gaya" }
+  | { kind: "mg" }
+  | { kind: "bank" }
+  | { kind: "ref"; id: string }
+  | { kind: "new"; file: string };
 
 export function ReferenceTab({ headLeft }: Props) {
   const data = useReferenceData();
@@ -52,25 +74,43 @@ export function ReferenceTab({ headLeft }: Props) {
   const style = useStyleData();
   const { save: saveStyle, saving: styleSaving } = useStyleSave();
   const teks = style.data?.find((s) => s.field_key === "teks")?.body ?? "";
-  const motionPicks = parseMotionPicks(style.data?.find((s) => s.field_key === MOTION_STYLE_KEY)?.body);
-  const pinnedTone = parseToneBody(style.data?.find((s) => s.field_key === "tone")?.body ?? "");
+  const motionRaw = style.data?.find(
+    (s) => s.field_key === MOTION_STYLE_KEY,
+  )?.body;
+  const motionPicks = parseMotionPicks(motionRaw);
+  const motionSettings = parseMotionSettings(motionRaw);
+  const pinnedTone = parseToneBody(
+    style.data?.find((s) => s.field_key === "tone")?.body ?? "",
+  );
   const { saveJob } = useShotSave();
   const refs = useMemo(() => data.data?.refs ?? [], [data.data]);
   const images = data.data?.images ?? {};
   const menus = lib.data?.menus ?? [];
   const locs = lib.data?.locations ?? [];
-  const activeJobs = useMemo(() => splitJobs(shots.data?.jobs ?? []).active.filter((j) => !j.tetap), [shots.data]);
+  const activeJobs = useMemo(
+    () => splitJobs(shots.data?.jobs ?? []).active.filter((j) => !j.tetap),
+    [shots.data],
+  );
 
   const [sel, setSel] = useState<Sel>({ kind: "gaya" });
   const [jump, setJump] = useState<Jump | null>(null);
-  const [styleEdit, setStyleEdit] = useState<{ key: string; text: string } | null>(null);
+  const [styleEdit, setStyleEdit] = useState<{
+    key: string;
+    text: string;
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [root, setRoot] = useState<ReferensiRoot>("checking");
   const [files, setFiles] = useState<string[]>([]);
   const { organizationId } = useOrgBootstrapPending();
   const devices = useAgentDevices();
   const laptops = useMemo<Laptop[]>(
-    () => (devices.data ?? []).filter((d) => d.agent_devices).map((d) => ({ version: d.agent_devices!.agent_version, tools: d.agent_devices!.tools })),
+    () =>
+      (devices.data ?? [])
+        .filter((d) => d.agent_devices)
+        .map((d) => ({
+          version: d.agent_devices!.agent_version,
+          tools: d.agent_devices!.tools,
+        })),
     [devices.data],
   );
 
@@ -107,7 +147,9 @@ export function ReferenceTab({ headLeft }: Props) {
         flash("Referensi disetujui.");
       } else {
         await review.reanalyze(r.id);
-        flash("Masuk antrean analisa ulang. Hasil lama tetap dipakai sampai yang baru jadi.");
+        flash(
+          "Masuk antrean analisa ulang. Hasil lama tetap dipakai sampai yang baru jadi.",
+        );
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
@@ -120,14 +162,24 @@ export function ReferenceTab({ headLeft }: Props) {
   };
   // Only once both the saved references and the Agent's jobs are in: before that every laptop file would briefly
   // look "belum dianalisa" (refs still empty) or lose its "antre analisa" status.
-  const listReady = Boolean(data.data) && (referenceJobs.data !== undefined || Boolean(referenceJobs.error));
+  const listReady =
+    Boolean(data.data) &&
+    (referenceJobs.data !== undefined || Boolean(referenceJobs.error));
   const pending = useMemo(
-    () => (listReady ? pendingReferences(files, refs, referenceJobs.data ?? []) : []),
+    () =>
+      listReady ? pendingReferences(files, refs, referenceJobs.data ?? []) : [],
     [listReady, files, refs, referenceJobs.data],
   );
-  const allBeats = useMemo(() => refs.flatMap((r) => r.beats.map((x) => ({ r, x }))), [refs]);
-  const allMg = useMemo(() => refs.flatMap((r) => r.mg.map((x) => ({ r, x }))), [refs]);
-  const current = sel.kind === "ref" ? (refs.find((r) => r.id === sel.id) ?? null) : null;
+  const allBeats = useMemo(
+    () => refs.flatMap((r) => r.beats.map((x) => ({ r, x }))),
+    [refs],
+  );
+  const allMg = useMemo(
+    () => refs.flatMap((r) => r.mg.map((x) => ({ r, x }))),
+    [refs],
+  );
+  const current =
+    sel.kind === "ref" ? (refs.find((r) => r.id === sel.id) ?? null) : null;
 
   const openRef = (r: Reference, j: Jump) => {
     setSel({ kind: "ref", id: r.id });
@@ -142,7 +194,9 @@ export function ReferenceTab({ headLeft }: Props) {
 
   // katalog.html beatPakai(): the visual becomes a new shot in an active Shot List job.
   const pakaiBeat = async (r: Reference, x: RefBeat, job: ShotJob) => {
-    const m = x.sate.produk ? menus.find((q) => q.externalId === x.sate.produk) : null;
+    const m = x.sate.produk
+      ? menus.find((q) => q.externalId === x.sate.produk)
+      : null;
     const l = locs.find((q) => q.externalId === x.sate.lokasi);
     const fotos = [
       ...(m?.fotos[0] ? [m.fotos[0].file] : []),
@@ -179,7 +233,10 @@ export function ReferenceTab({ headLeft }: Props) {
     let next = { ...tone, sumber: r.id };
     if (root === "ready" && organizationId && r.file) {
       try {
-        const hexes = await sampleFrameColorsFromUrl(referensiPlayUrl(organizationId, r.file), tone.at);
+        const hexes = await sampleFrameColorsFromUrl(
+          referensiPlayUrl(organizationId, r.file),
+          tone.at,
+        );
         next = withMeasuredSwatches(next, hexes);
       } catch {
         next = { ...next, measured: false };
@@ -200,7 +257,10 @@ export function ReferenceTab({ headLeft }: Props) {
   };
 
   // A standard the Agent cannot render yet also opens one task "Bikin komponen motion: …" (once per name).
-  const openComponentTask = async (r: Reference, m: RefMotion): Promise<"dibuat" | "sudah_ada" | "gagal"> => {
+  const openComponentTask = async (
+    r: Reference,
+    m: RefMotion,
+  ): Promise<"dibuat" | "sudah_ada" | "gagal"> => {
     if (!organizationId) return "gagal";
     const title = componentTaskTitle(m);
     try {
@@ -236,10 +296,10 @@ export function ReferenceTab({ headLeft }: Props) {
     const task = await openComponentTask(r, m);
     flash(
       task === "dibuat"
-        ? "Baris baru ditambah di Gaya teks. Agent belum bisa bikin ini, jadi task \"Bikin komponen\" dibuat."
+        ? 'Baris baru ditambah di Gaya teks. Agent belum bisa bikin ini, jadi task "Bikin komponen" dibuat.'
         : task === "sudah_ada"
-          ? "Baris baru ditambah di Gaya teks. Task \"Bikin komponen\" untuk ini sudah ada."
-          : "Baris baru ditambah di Gaya teks, tapi task \"Bikin komponen\" gagal dibuat. Coba lagi.",
+          ? 'Baris baru ditambah di Gaya teks. Task "Bikin komponen" untuk ini sudah ada.'
+          : 'Baris baru ditambah di Gaya teks, tapi task "Bikin komponen" gagal dibuat. Coba lagi.',
     );
   };
 
@@ -249,7 +309,10 @@ export function ReferenceTab({ headLeft }: Props) {
     const role = MOTION_ROLES.find((x) => x.role === c.role)!;
     const before = agentComponent(motionPicks[c.role]);
     try {
-      const res = await saveStyle(MOTION_STYLE_KEY, JSON.stringify({ ...motionPicks, [c.role]: c.key }));
+      const res = await saveStyle(
+        MOTION_STYLE_KEY,
+        motionBody({ ...motionPicks, [c.role]: c.key }, motionSettings),
+      );
       flash(
         res === "saved"
           ? `Standar ${role.label}: ${c.label}${before ? ` (sebelumnya ${before.label})` : ""}. Video berikutnya otomatis pakai ini.`
@@ -257,6 +320,33 @@ export function ReferenceTab({ headLeft }: Props) {
       );
     } catch {
       flash("Gagal simpan Motion standar. Cek koneksi, lalu coba lagi.");
+    }
+  };
+
+  /** Bank Motion Graphic → Atur: save the tuning and make the component the standard of its role. */
+  const tuneComponent = async (
+    c: AgentComponent,
+    tuning: Record<string, StyleTuning>,
+  ): Promise<boolean> => {
+    if (!c.role) return false;
+    const role = MOTION_ROLES.find((x) => x.role === c.role)!;
+    try {
+      const res = await saveStyle(
+        MOTION_STYLE_KEY,
+        motionBody(
+          { ...motionPicks, [c.role]: c.key },
+          { ...motionSettings, [c.key]: tuning },
+        ),
+      );
+      flash(
+        res === "saved"
+          ? `Setelan ${c.label} disimpan dan jadi standar ${role.label}. Video berikutnya otomatis pakai ini.`
+          : "Motion standar barusan diubah di tempat lain. Udah dimuat ulang, buka Atur lagi.",
+      );
+      return res === "saved";
+    } catch {
+      flash("Gagal simpan setelan. Cek koneksi, lalu coba lagi.");
+      return false;
     }
   };
 
@@ -303,7 +393,10 @@ export function ReferenceTab({ headLeft }: Props) {
         {headLeft}
         <div className="top-r">
           <span className="live">
-            <span className={root === "ready" ? "livok" : "livno"} title="Video referensi diputar dari folder organisasi di Synckerja Agent">
+            <span
+              className={root === "ready" ? "livok" : "livno"}
+              title="Video referensi diputar dari folder organisasi di Synckerja Agent"
+            >
               {root === "ready" ? "● " : ""}
               {referensiRootLabel(root)}
             </span>
@@ -318,28 +411,56 @@ export function ReferenceTab({ headLeft }: Props) {
             </div>
           </div>
           <div className="ref-rows seamless-scroll">
-            <div className={"ref-pin" + (isOn({ kind: "gaya" }) ? " on" : "")} onClick={() => setSel({ kind: "gaya" })}>
+            <div
+              className={"ref-pin" + (isOn({ kind: "gaya" }) ? " on" : "")}
+              onClick={() => setSel({ kind: "gaya" })}
+            >
               <b title="Gaya baku">★ Gaya baku</b>
               <span className="ref-meta">rangkuman semua referensi</span>
             </div>
-            <div className={"ref-pin" + (isOn({ kind: "mg" }) ? " on" : "")} onClick={() => setSel({ kind: "mg" })}>
+            <div
+              className={"ref-pin" + (isOn({ kind: "mg" }) ? " on" : "")}
+              onClick={() => setSel({ kind: "mg" })}
+            >
               <b title="Bank Motion Graphic">★ Bank Motion Graphic</b>
-              <span className="ref-meta">{data.data ? `${allMg.length} motion graphic dari semua referensi` : "memuat…"}</span>
+              <span className="ref-meta">
+                {data.data
+                  ? `${allMg.length} motion graphic dari semua referensi`
+                  : "memuat…"}
+              </span>
             </div>
-            <div className={"ref-pin" + (isOn({ kind: "bank" }) ? " on" : "")} onClick={() => setSel({ kind: "bank" })}>
+            <div
+              className={"ref-pin" + (isOn({ kind: "bank" }) ? " on" : "")}
+              onClick={() => setSel({ kind: "bank" })}
+            >
               <b title="Bank Visual">★ Bank Visual</b>
-              <span className="ref-meta">{data.data ? `${allBeats.length} visual dari semua referensi` : "memuat…"}</span>
+              <span className="ref-meta">
+                {data.data
+                  ? `${allBeats.length} visual dari semua referensi`
+                  : "memuat…"}
+              </span>
             </div>
             <div className="ref-gap" aria-hidden />
             {data.isPending ? <div className="loading">Memuat…</div> : null}
-            {data.error ? <div className="empty">Gagal memuat. Coba muat ulang halaman.</div> : null}
+            {data.error ? (
+              <div className="empty">
+                Gagal memuat. Coba muat ulang halaman.
+              </div>
+            ) : null}
             {refs.map((r) => (
-              <div key={r.id} className={"ref-row" + (isOn({ kind: "ref", id: r.id }) ? " on" : "")} onClick={() => openRef(r, { t: 0 })}>
+              <div
+                key={r.id}
+                className={
+                  "ref-row" + (isOn({ kind: "ref", id: r.id }) ? " on" : "")
+                }
+                onClick={() => openRef(r, { t: 0 })}
+              >
                 <span className="ref-title" title={r.judul}>
                   {r.judul}
                 </span>
                 <span className="ref-meta">
-                  {fmtT(r.durasi)} · {r.adaVo ? "ada VO" : "tanpa VO"} · {r.bahasa}
+                  {fmtT(r.durasi)} · {r.adaVo ? "ada VO" : "tanpa VO"} ·{" "}
+                  {r.bahasa}
                 </span>
                 {(() => {
                   const again = reanalysisState(r, referenceJobs.data ?? []);
@@ -352,7 +473,10 @@ export function ReferenceTab({ headLeft }: Props) {
                     );
                   }
                   return r.status === "draft" ? (
-                    <span className="badge-new" title="Hasil analisa AI, belum dicek">
+                    <span
+                      className="badge-new"
+                      title="Hasil analisa AI, belum dicek"
+                    >
                       draft
                     </span>
                   ) : null;
@@ -360,18 +484,27 @@ export function ReferenceTab({ headLeft }: Props) {
               </div>
             ))}
             {pending.map((p) => (
-              <div key={p.file} className={"ref-row" + (isOn({ kind: "new", file: p.file }) ? " on" : "")} onClick={() => setSel({ kind: "new", file: p.file })}>
+              <div
+                key={p.file}
+                className={
+                  "ref-row" + (isOn({ kind: "new", file: p.file }) ? " on" : "")
+                }
+                onClick={() => setSel({ kind: "new", file: p.file })}
+              >
                 <span className="ref-title" title={p.file}>
                   {p.file}
                 </span>
                 <span className="badge-new" title={p.error ?? undefined}>
-                  {p.status === "running" ? <span className="spin" aria-hidden /> : null}
+                  {p.status === "running" ? (
+                    <span className="spin" aria-hidden />
+                  ) : null}
                   {pendingLabel(p.status)}
                 </span>
               </div>
             ))}
             <div className="hint2 ref-foot">
-              Taruh video baru di folder referensi organisasi pada Synckerja Agent, terus minta Claude: <b>"analisa referensi baru"</b>.
+              Taruh video baru di folder referensi organisasi pada Synckerja
+              Agent, terus minta Claude: <b>"analisa referensi baru"</b>.
             </div>
           </div>
         </div>
@@ -381,20 +514,29 @@ export function ReferenceTab({ headLeft }: Props) {
               edit={styleEdit}
               setEdit={setStyleEdit}
               onSaved={flash}
-              motion={MOTION_ROLES.map(({ role, label }) => ({ label, pick: agentComponent(motionPicks[role])?.label ?? null }))}
+              motion={MOTION_ROLES.map(({ role, label }) => ({
+                label,
+                pick: agentComponent(motionPicks[role])?.label ?? null,
+              }))}
               onOpenMotion={() => setSel({ kind: "mg" })}
             />
           ) : sel.kind === "bank" ? (
             <>
               <h2>★ Bank Visual</h2>
               <div className="sub">
-                Semua visual menarik dari referensi, dikelompokkan per peran. Klik gambar buat lihat di videonya, klik{" "}
+                Semua visual menarik dari referensi, dikelompokkan per peran.
+                Klik gambar buat lihat di videonya, klik{" "}
                 <b>Pakai di Shot List</b> buat masukin ke job.
               </div>
               {!activeJobs.length ? (
-                <div className="note">Belum ada job aktif di Shot List, jadi tombol Pakai belum bisa dipakai.</div>
+                <div className="note">
+                  Belum ada job aktif di Shot List, jadi tombol Pakai belum bisa
+                  dipakai.
+                </div>
               ) : null}
-              {PERAN.map((p) => [p, allBeats.filter((o) => o.x.peran === p)] as const)
+              {PERAN.map(
+                (p) => [p, allBeats.filter((o) => o.x.peran === p)] as const,
+              )
                 .filter(([, v]) => v.length)
                 .map(([p, v]) => (
                   <div key={p}>
@@ -412,22 +554,34 @@ export function ReferenceTab({ headLeft }: Props) {
               picks={motionPicks}
               saving={styleSaving}
               onStandard={(c) => void makeComponentStandard(c)}
+              settings={motionSettings}
+              onTune={tuneComponent}
               card={(r, x) => motionCard(r, x, true)}
             />
           ) : sel.kind === "new" ? (
             <>
               <h2>{sel.file}</h2>
-              <div className="sub">Belum dianalisa. Minta Claude: <b>"analisa referensi baru"</b>.</div>
+              <div className="sub">
+                Belum dianalisa. Minta Claude: <b>"analisa referensi baru"</b>.
+              </div>
               <div className="refw">
-                <RefVideo file={sel.file} organizationId={organizationId ?? null} root={root} jump={null} />
+                <RefVideo
+                  file={sel.file}
+                  organizationId={organizationId ?? null}
+                  root={root}
+                  jump={null}
+                />
               </div>
             </>
           ) : current ? (
             <>
               <h2>{current.judul}</h2>
               <div className="sub">
-                {current.kreator} · {fmtT(current.durasi)} · {current.adaVo ? "ada VO" : "tanpa VO"}
-                {current.status === "approved" && current.canReanalyze && !reanalysisState(current, referenceJobs.data ?? []) ? (
+                {current.kreator} · {fmtT(current.durasi)} ·{" "}
+                {current.adaVo ? "ada VO" : "tanpa VO"}
+                {current.status === "approved" &&
+                current.canReanalyze &&
+                !reanalysisState(current, referenceJobs.data ?? []) ? (
                   <ReanalyzeLink
                     key={current.id}
                     busy={review.busy === current.id}
@@ -444,7 +598,14 @@ export function ReferenceTab({ headLeft }: Props) {
               />
               <RefDetail
                 r={current}
-                aside={<ClaimBox r={current} onSeek={(t) => setJumpLoop({ t, loop: [t, t + 4], key: Date.now() })} />}
+                aside={
+                  <ClaimBox
+                    r={current}
+                    onSeek={(t) =>
+                      setJumpLoop({ t, loop: [t, t + 4], key: Date.now() })
+                    }
+                  />
+                }
                 organizationId={organizationId ?? null}
                 root={root}
                 jump={jump}
@@ -487,7 +648,8 @@ export function ReviewBar({
     return (
       <div className="note ref-review" role="status">
         <span className="spin" aria-hidden />
-        <b>Menganalisa ulang</b>: hasil di bawah masih yang lama, otomatis diganti begitu analisa baru selesai.
+        <b>Menganalisa ulang</b>: hasil di bawah masih yang lama, otomatis
+        diganti begitu analisa baru selesai.
       </div>
     );
   }
@@ -495,8 +657,14 @@ export function ReviewBar({
     <div className="note ref-review">
       {r.status === "draft" ? (
         <>
-          <b>Draft</b>: hasil analisa AI, belum dicek. Cek struktur, VO, dan klaimnya dulu.{" "}
-          <button type="button" className="pb" disabled={busy} onClick={onApprove}>
+          <b>Draft</b>: hasil analisa AI, belum dicek. Cek struktur, VO, dan
+          klaimnya dulu.{" "}
+          <button
+            type="button"
+            className="pb"
+            disabled={busy}
+            onClick={onApprove}
+          >
             Setujui
           </button>
         </>
@@ -510,7 +678,11 @@ export function ReviewBar({
         type="button"
         className="mini"
         disabled={busy || !r.canReanalyze || Boolean(reanalysis?.busy)}
-        title={r.canReanalyze ? "Analisa video ini lagi dari awal" : "Video ini belum dilaporkan Synckerja Agent"}
+        title={
+          r.canReanalyze
+            ? "Analisa video ini lagi dari awal"
+            : "Video ini belum dilaporkan Synckerja Agent"
+        }
         onClick={onReanalyze}
       >
         Analisa ulang
@@ -520,7 +692,13 @@ export function ReviewBar({
 }
 
 /** Claims to check before approving, and the analysis notes. Each second jumps the video there. */
-export function ClaimBox({ r, onSeek }: { r: Reference; onSeek: (t: number) => void }) {
+export function ClaimBox({
+  r,
+  onSeek,
+}: {
+  r: Reference;
+  onSeek: (t: number) => void;
+}) {
   if (!r.klaim.length && !r.catatan.length) return null;
   return (
     <div className="ref-claims">
@@ -530,12 +708,19 @@ export function ClaimBox({ r, onSeek }: { r: Reference; onSeek: (t: number) => v
           <ul className="rl">
             {r.klaim.map((k, i) => (
               <li key={i} className="ref-claim">
-                <button type="button" className="rt linkish" onClick={() => onSeek(k.detik)} title="Putar bagian ini">
+                <button
+                  type="button"
+                  className="rt linkish"
+                  onClick={() => onSeek(k.detik)}
+                  title="Putar bagian ini"
+                >
                   {fmtT(k.detik)}
                 </button>
                 <span className="ref-claim-text">
                   <b>"{k.teks}"</b>
-                  {k.alasan ? <span className="hint2 inl"> — {k.alasan}</span> : null}
+                  {k.alasan ? (
+                    <span className="hint2 inl"> — {k.alasan}</span>
+                  ) : null}
                 </span>
               </li>
             ))}
@@ -544,7 +729,10 @@ export function ClaimBox({ r, onSeek }: { r: Reference; onSeek: (t: number) => v
       ) : null}
       {r.catatan.length ? (
         <>
-          <div className="gt" style={r.klaim.length ? { marginTop: 10 } : undefined}>
+          <div
+            className="gt"
+            style={r.klaim.length ? { marginTop: 10 } : undefined}
+          >
             Catatan analisa
           </div>
           <ul className="rl">
@@ -562,7 +750,13 @@ export function ClaimBox({ r, onSeek }: { r: Reference; onSeek: (t: number) => v
  * Quiet "Analisa ulang" for an approved reference, in its info line. It spends Anthropic credit and replaces the
  * approved text with a new draft, so it asks once inline (Ya / Batal) instead of running on the first click.
  */
-export function ReanalyzeLink({ busy, onConfirm }: { busy: boolean; onConfirm: () => void }) {
+export function ReanalyzeLink({
+  busy,
+  onConfirm,
+}: {
+  busy: boolean;
+  onConfirm: () => void;
+}) {
   const [asking, setAsking] = useState(false);
   if (!asking) {
     return (
@@ -570,7 +764,12 @@ export function ReanalyzeLink({ busy, onConfirm }: { busy: boolean; onConfirm: (
         <span className="ref-relink-sep" aria-hidden>
           ·
         </span>
-        <button type="button" className="ref-relink" disabled={busy} onClick={() => setAsking(true)}>
+        <button
+          type="button"
+          className="ref-relink"
+          disabled={busy}
+          onClick={() => setAsking(true)}
+        >
           Analisa ulang
         </button>
       </>
@@ -581,7 +780,11 @@ export function ReanalyzeLink({ busy, onConfirm }: { busy: boolean; onConfirm: (
       <span className="ref-relink-sep" aria-hidden>
         ·
       </span>
-      <span className="ref-relink-ask" role="group" aria-label="Konfirmasi analisa ulang">
+      <span
+        className="ref-relink-ask"
+        role="group"
+        aria-label="Konfirmasi analisa ulang"
+      >
         Ganti hasil ini dengan analisa baru (jadi draft)?
         <button
           type="button"
@@ -594,7 +797,11 @@ export function ReanalyzeLink({ busy, onConfirm }: { busy: boolean; onConfirm: (
         >
           Ya, analisa ulang
         </button>
-        <button type="button" className="ref-relink" onClick={() => setAsking(false)}>
+        <button
+          type="button"
+          className="ref-relink"
+          onClick={() => setAsking(false)}
+        >
           Batal
         </button>
       </span>

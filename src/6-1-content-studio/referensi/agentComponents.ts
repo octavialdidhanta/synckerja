@@ -96,6 +96,51 @@ export function parseMotionPicks(body: string | null | undefined): MotionPicks {
   }
 }
 
+/** Bank Motion Graphic → Atur: per component, per sample style, the values a brand tuned (MCP draft applies them). */
+export type StyleTuning = Partial<
+  Record<TunableProp, string | number | boolean>
+>;
+export type TunableProp =
+  | "color"
+  | "stroke"
+  | "stroke_width"
+  | "size"
+  | "font"
+  | "hollow"
+  | "y"
+  | "highlight"
+  | "bg";
+export type MotionSettings = Record<string, Record<string, StyleTuning>>;
+
+/** The tuned settings stored next to the picks in Gaya baku "motion" (settings.<component>.<style>). */
+export function parseMotionSettings(
+  body: string | null | undefined,
+): MotionSettings {
+  if (!body?.trim()) return {};
+  try {
+    const doc = JSON.parse(body) as { settings?: unknown };
+    const s = doc && typeof doc === "object" ? doc.settings : null;
+    return s && typeof s === "object" && !Array.isArray(s)
+      ? (s as MotionSettings)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Gaya baku "motion" body: the picks plus the tuned settings (omitted when empty). */
+export function motionBody(
+  picks: MotionPicks,
+  settings: MotionSettings,
+): string {
+  const clean = Object.fromEntries(
+    Object.entries(settings).filter(([, v]) => v && Object.keys(v).length > 0),
+  );
+  return JSON.stringify(
+    Object.keys(clean).length ? { ...picks, settings: clean } : picks,
+  );
+}
+
 /** Tools every render needs, as the Agent's selfcheck names them (FEATURES["render video"]). */
 export const RENDER_TOOLS = [
   "ffmpeg",

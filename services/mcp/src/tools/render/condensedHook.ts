@@ -64,7 +64,43 @@ export function splitCondensed(text: string): { top: string | null; main: string
  * Rewrites the hook texts that carry anim pop_blur into the condensed look. Each hook gets its own pair of styles
  * (hook / hook_top for the first, hook_2 / hook_2_top …) because the sizes follow its own words.
  */
-export function applyCondensedHook(styles: RenderSpecV1["styles"], texts: Text[], hookColor: string): Text[] {
+export interface CondensedLook {
+  /** sizeSet: the size came from Atur, so it is not tied to 60% of the main line. */
+  top: { size: number; sizeSet: boolean; color: string; hollow: boolean; y: number; stroke?: string; stroke_width?: number };
+  main: { size: number; color: string; y: number; stroke?: string; stroke_width?: number };
+}
+
+/** The look with a brand's Bank Motion Graphic → Atur overrides (sizes are caps: long text still shrinks to fit). */
+export function condensedLook(
+  hookColor: string,
+  over: { hook?: Partial<Style>; hook_top?: Partial<Style> } | null = null,
+): CondensedLook {
+  const t = over?.hook_top ?? {};
+  const m = over?.hook ?? {};
+  return {
+    top: {
+      size: t.size ?? CONDENSED_LOOK.top.size,
+      sizeSet: t.size !== undefined,
+      color: t.color ?? CONDENSED_LOOK.top.color,
+      hollow: t.hollow ?? CONDENSED_LOOK.top.hollow,
+      y: t.y ?? CONDENSED_LOOK.top.y,
+      ...(t.stroke ? { stroke: t.stroke, stroke_width: t.stroke_width ?? 0.035 } : {}),
+    },
+    main: {
+      size: m.size ?? CONDENSED_LOOK.main.size,
+      color: m.color ?? hookColor,
+      y: m.y ?? CONDENSED_LOOK.main.y,
+      ...(m.stroke ? { stroke: m.stroke, stroke_width: m.stroke_width ?? 0.08 } : {}),
+    },
+  };
+}
+
+export function applyCondensedHook(
+  styles: RenderSpecV1["styles"],
+  texts: Text[],
+  hookColor: string,
+  look: CondensedLook = condensedLook(hookColor),
+): Text[] {
   const out: Text[] = [];
   let n = 0;
   for (const t of texts) {
@@ -75,20 +111,31 @@ export function applyCondensedHook(styles: RenderSpecV1["styles"], texts: Text[]
     n++;
     const name = n === 1 ? "hook" : `hook_${n}`;
     const { top, main } = splitCondensed(t.text);
-    const mainSize = fitAntonSize(main, CONDENSED_LOOK.main.size);
-    const topSize = top ? fitAntonSize(top, Math.min(CONDENSED_LOOK.top.size, Math.round(mainSize * 0.6))) : 0;
-    const topY = CONDENSED_LOOK.top.y;
-    const mainY = top ? +(topY - ((topSize + mainSize) * 6.5 * CENTRE_GAP_PER_PX) / 960).toFixed(3) : CONDENSED_LOOK.main.y;
-    const mainStyle: Style = { size: mainSize, font: "anton", color: hookColor, y: mainY, max_width: MAX_WIDTH };
+    const mainSize = fitAntonSize(main, look.main.size);
+    // Without a size from Atur the top line stays at most 60% of the main line; any size is a cap (long text shrinks).
+    const topCap = look.top.sizeSet ? look.top.size : Math.min(look.top.size, Math.max(6, Math.round(mainSize * 0.6)));
+    const topSize = top ? fitAntonSize(top, topCap) : 0;
+    const topY = look.top.y;
+    // The main line always sits right under the top one (Office's Atur preview places it the same way).
+    const mainY = top ? +(topY - ((topSize + mainSize) * 6.5 * CENTRE_GAP_PER_PX) / 960).toFixed(3) : look.main.y;
+    const mainStyle: Style = {
+      size: mainSize,
+      font: "anton",
+      color: look.main.color,
+      y: mainY,
+      max_width: MAX_WIDTH,
+      ...(look.main.stroke ? { stroke: look.main.stroke, stroke_width: look.main.stroke_width } : {}),
+    };
     styles[name] = mainStyle;
     if (top) {
       styles[`${name}_top`] = {
         size: topSize,
         font: "anton",
-        color: CONDENSED_LOOK.top.color,
-        hollow: true,
+        color: look.top.color,
+        ...(look.top.hollow ? { hollow: true } : {}),
         y: topY,
         max_width: MAX_WIDTH,
+        ...(look.top.stroke ? { stroke: look.top.stroke, stroke_width: look.top.stroke_width } : {}),
       };
       out.push({ ...t, text: top, style: `${name}_top` });
     }

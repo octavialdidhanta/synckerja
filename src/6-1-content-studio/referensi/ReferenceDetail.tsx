@@ -1,5 +1,5 @@
 /** One reference (video left, analysis right) and the motion graphic bank, ported from katalog.html refDetail() / mgBank(). */
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   AGENT_COMPONENTS,
   agentComponent,
@@ -15,10 +15,28 @@ import {
   type ComponentSource,
   type Laptop,
   type MotionPicks,
+  type MotionSettings,
+  type StyleTuning,
   type MotionStatus,
   MOTION_ROLES,
 } from "./agentComponents";
 import { MotionStatusBadge } from "./ReferenceCards";
+import type { ManifestComponent } from "./tuning";
+
+const ComponentTuner = lazy(() => import("./ComponentTuner"));
+
+/** The Agent preview manifest (styles, texts, settings per component), fetched once when Atur opens. */
+let manifestLoad: Promise<ManifestComponent[]> | null = null;
+function loadManifest(): Promise<ManifestComponent[]> {
+  manifestLoad ??= fetch("/agent-previews/manifest.json")
+    .then((r) => (r.ok ? r.json() : { components: [] }))
+    .then((m: { components?: ManifestComponent[] }) => m.components ?? [])
+    .catch(() => {
+      manifestLoad = null;
+      return [];
+    });
+  return manifestLoad;
+}
 import {
   fmtT,
   type RefBeat,
@@ -379,6 +397,8 @@ export function MotionBank({
   picks,
   saving,
   onStandard,
+  settings = {},
+  onTune,
   card,
 }: {
   laptops: Laptop[];
@@ -386,6 +406,13 @@ export function MotionBank({
   picks: MotionPicks;
   saving: boolean;
   onStandard: (c: AgentComponent) => void;
+  /** Tuned values per component (Gaya baku motion.settings). */
+  settings?: MotionSettings;
+  /** Save the tuning of a component and make it the standard of its role. */
+  onTune?: (
+    c: AgentComponent,
+    tuning: Record<string, StyleTuning>,
+  ) => Promise<boolean>;
   card: (r: Reference, x: RefMotion) => React.ReactNode;
 }) {
   const usedBy = new Map<string, number>();
@@ -395,6 +422,22 @@ export function MotionBank({
     if (key && agentComponent(key)) usedBy.set(key, (usedBy.get(key) ?? 0) + 1);
     else backlog.push(o);
   }
+  const [tune, setTune] = useState<{
+    c: AgentComponent;
+    entry: ManifestComponent;
+  } | null>(null);
+  const [tuneErr, setTuneErr] = useState<string | null>(null);
+  const openTune = async (c: AgentComponent) => {
+    setTuneErr(null);
+    const entry = (await loadManifest()).find(
+      (e) => e.key === c.key && Array.isArray(e.settings),
+    );
+    if (entry) setTune({ c, entry });
+    else
+      setTuneErr(
+        `Setelan ${c.label} belum bisa dimuat. Coba muat ulang halaman.`,
+      );
+  };
   const cardOf = (c: AgentComponent) => (
     <ComponentCard
       key={c.key}
@@ -404,6 +447,8 @@ export function MotionBank({
       isStandard={Boolean(c.role && picks[c.role] === c.key)}
       saving={saving}
       onStandard={() => onStandard(c)}
+      onTune={c.role && onTune ? () => void openTune(c) : undefined}
+      tuned={Boolean(settings[c.key] && Object.keys(settings[c.key]!).length)}
     />
   );
   const [group, setGroup] = useState<ComponentGroup | null>(null);
@@ -475,6 +520,26 @@ export function MotionBank({
           </label>
         </div>
       </div>
+      {tuneErr ? <div className="hint2">{tuneErr}</div> : null}
+      {tune && onTune ? (
+        <Suspense fallback={<div className="mtune-backdrop" />}>
+          <ComponentTuner
+            component={tune.c}
+            entry={tune.entry}
+            tuning={settings[tune.c.key]}
+            isStandard={Boolean(
+              tune.c.role && picks[tune.c.role] === tune.c.key,
+            )}
+            saving={saving}
+            onClose={() => setTune(null)}
+            onSave={(t) =>
+              void onTune(tune.c, t).then((ok) => {
+                if (ok) setTune(null);
+              })
+            }
+          />
+        </Suspense>
+      ) : null}
       {sections.length ? (
         sections.map((g) => {
           const pickable = MOTION_ROLES.some((r) => r.role === g.group);
@@ -531,6 +596,8 @@ function ComponentCard({
   isStandard,
   saving,
   onStandard,
+  onTune,
+  tuned,
 }: {
   component: AgentComponent;
   status: MotionStatus;
@@ -538,6 +605,8 @@ function ComponentCard({
   isStandard: boolean;
   saving: boolean;
   onStandard: () => void;
+  onTune?: () => void;
+  tuned?: boolean;
 }) {
   const pv = componentPreview(c.key);
   const role = MOTION_ROLES.find((x) => x.role === c.role);
@@ -596,6 +665,16 @@ function ComponentCard({
               aria-label={`Jadikan ${c.label} standar ${role.label}`}
             >
               Jadikan standar
+            </button>
+          ) : null}
+          {onTune ? (
+            <button
+              type="button"
+              className="mini"
+              onClick={onTune}
+              aria-label={`Atur ${c.label}`}
+            >
+              {tuned ? "Atur ✎" : "Atur"}
             </button>
           ) : null}
           {!role ? (

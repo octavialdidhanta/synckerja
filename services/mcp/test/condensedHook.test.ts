@@ -90,3 +90,74 @@ describe("Motion standar draft looks like its Bank preview", () => {
     expect(spec.styles.hook_top).toBeUndefined();
   });
 });
+
+describe("Bank Motion Graphic → Atur settings reach the draft", () => {
+  const motion = (o: unknown) => JSON.stringify(o);
+
+  it("keeps only valid values for the picked component, mapped to the draft style", async () => {
+    const { motionStandard } = await import("../src/tools/render/motionStandard");
+    const m = motionStandard({
+      motion: motion({
+        hook: "behind_person",
+        subtitle: "subtitle_highlight",
+        settings: {
+          behind_person: { big: { color: "#ff0000", size: 99, font: "comic", y: 0.5 } },
+          subtitle_highlight: { sub: { highlight: "#00ff00", stroke_width: 0.2 } },
+          hook_pop: { hook: { color: "#0000FF" } },
+          constructor: { x: 1 },
+        },
+      }),
+    });
+    expect(m.hookStyles).toEqual({ hook: { color: "#FF0000", y: 0.5 } });
+    expect(m.subStyles).toEqual({ sub: { highlight: "#00FF00", stroke_width: 0.2 } });
+  });
+
+  it("hook pop and subtitle take the tuned style", () => {
+    const { spec, warnings } = buildDraftSpec(
+      {
+        ...base,
+        texts: [
+          { text: "STOP! Jangan scroll", start: 0, end: 1.5, style: "hook" },
+          { text: "sate empuk", start: 1.5, end: 3, style: "sub" },
+        ],
+      },
+      {
+        teks,
+        motion: motion({
+          hook: "hook_pop",
+          subtitle: "subtitle_highlight",
+          settings: {
+            hook_pop: { hook: { color: "#FF5500", stroke_width: 0.2, size: 22 } },
+            subtitle_highlight: { sub: { highlight: "#33CCFF" } },
+          },
+        }),
+      },
+    );
+    expect(spec.styles.hook).toMatchObject({ color: "#FF5500", stroke_width: 0.2, size: 22 });
+    expect(spec.styles.sub).toMatchObject({ highlight: "#33CCFF" });
+    expect(warnings.join("\n")).toMatch(/Setelan Atur dari Bank Motion Graphic dipakai \(hook, subtitle\)/);
+  });
+
+  it("condensed: colours, hollow and sizes follow Atur; the main line stays stacked under the top line", () => {
+    const { spec } = buildDraftSpec(
+      { ...base, texts: [{ text: "STOP THE\nHOOK!", start: 0.1, end: 2.3, style: "hook" }] },
+      {
+        teks,
+        motion: motion({
+          hook: "hook_condensed_blur",
+          settings: {
+            hook_condensed_blur: {
+              hook: { color: "#FFFFFF", size: 40 },
+              hook_top: { color: "#FFD640", hollow: false, size: 18, y: 0.5 },
+            },
+          },
+        }),
+      },
+    );
+    expect(spec.styles.hook).toMatchObject({ color: "#FFFFFF", size: 40, font: "anton" });
+    expect(spec.styles.hook_top).toMatchObject({ color: "#FFD640", size: 18, y: 0.5 });
+    expect(spec.styles.hook_top).not.toHaveProperty("hollow");
+    // Same stacking rule as the preview: 0.22 of y per 68 size units.
+    expect(spec.styles.hook!.y).toBeCloseTo(0.5 - ((18 + 40) * 0.22) / 68, 3);
+  });
+});

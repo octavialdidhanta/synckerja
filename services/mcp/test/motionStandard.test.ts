@@ -19,6 +19,8 @@ describe("motion standar", () => {
     expect(motionStandard({ motion: '{"hook":"behind_person","subtitle":"subtitle_highlight"}' })).toEqual({
       hook: "behind_person",
       subtitle: "subtitle_highlight",
+      hookStyles: null,
+      subStyles: null,
       invalid: null,
     });
     expect(motionStandard({})).toEqual({ hook: null, subtitle: null, invalid: null });

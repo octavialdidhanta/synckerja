@@ -23,9 +23,74 @@ export const SUBTITLE_MOTIONS = {
 export type HookMotion = "hook_pop_plain" | "hook_pop" | "behind_person" | "hook_condensed_blur";
 export type SubtitleMotion = keyof typeof SUBTITLE_MOTIONS;
 
+/** One style a person tuned in Bank Motion Graphic → Atur (only what AgentReel draws). */
+export interface StyleOverride {
+  color?: string;
+  stroke?: string;
+  stroke_width?: number;
+  size?: number;
+  font?: "poppins" | "instrument-serif" | "anton";
+  hollow?: boolean;
+  y?: number;
+  highlight?: string;
+  bg?: string;
+}
+
+/**
+ * Component style name (as in the Agent's src/components sample) → the draft's style name. Overrides saved under
+ * settings.<component>.<style> land on that draft style.
+ */
+export const COMPONENT_STYLES: Record<string, Record<string, string>> = {
+  hook_pop_plain: { hook: "hook" },
+  hook_pop: { hook: "hook" },
+  hook_condensed_blur: { hook: "hook", hook_top: "hook_top" },
+  behind_person: { big: "hook" },
+  subtitle: { sub: "sub" },
+  subtitle_pop: { sub: "sub" },
+  subtitle_highlight: { sub: "sub" },
+};
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const NUM: Record<string, [number, number]> = { stroke_width: [0, 1], size: [2, 60], y: [-1, 1] };
+
+function cleanOverride(raw: unknown): StyleOverride | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const out: StyleOverride = {};
+  for (const k of ["color", "stroke", "highlight", "bg"] as const) {
+    const v = r[k];
+    if (typeof v === "string" && HEX.test(v)) out[k] = v.toUpperCase();
+  }
+  for (const [k, [lo, hi]] of Object.entries(NUM)) {
+    const v = r[k];
+    if (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi) (out as Record<string, number>)[k] = v;
+  }
+  if (r.font === "poppins" || r.font === "instrument-serif" || r.font === "anton") out.font = r.font;
+  if (typeof r.hollow === "boolean") out.hollow = r.hollow;
+  return Object.keys(out).length ? out : null;
+}
+
+/** The overrides saved for one component, keyed by the draft's style name; null when none. */
+function componentOverrides(settings: unknown, key: string | null): Record<string, StyleOverride> | null {
+  if (!key || !settings || typeof settings !== "object" || Array.isArray(settings)) return null;
+  const forKey = Object.hasOwn(settings, key) ? (settings as Record<string, unknown>)[key] : undefined;
+  if (!forKey || typeof forKey !== "object" || Array.isArray(forKey)) return null;
+  const map = COMPONENT_STYLES[key] ?? {};
+  const out: Record<string, StyleOverride> = {};
+  for (const [style, target] of Object.entries(map)) {
+    const o = Object.hasOwn(forKey, style) ? cleanOverride((forKey as Record<string, unknown>)[style]) : null;
+    if (o) out[target] = o;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 export interface MotionStandard {
   hook: HookMotion | null;
   subtitle: SubtitleMotion | null;
+  /** Bank Motion Graphic → Atur: style overrides of the picked hook, keyed by draft style (hook, hook_top). */
+  hookStyles?: Record<string, StyleOverride> | null;
+  /** Same for the picked subtitle (sub). */
+  subStyles?: Record<string, StyleOverride> | null;
   /** Something was stored but could not be read (bad JSON or an unknown component). */
   invalid: string | null;
 }
@@ -48,5 +113,11 @@ export function motionStandard(gaya: CatalogTextBlocks): MotionStandard {
   if (d.hook !== undefined && !hook) bad.push(`hook "${String(d.hook)}"`);
   const subtitle = typeof d.subtitle === "string" && Object.hasOwn(SUBTITLE_MOTIONS, d.subtitle) ? (d.subtitle as SubtitleMotion) : null;
   if (d.subtitle !== undefined && !subtitle) bad.push(`subtitle "${String(d.subtitle)}"`);
-  return { hook, subtitle, invalid: bad.length ? `komponen tidak dikenal: ${bad.join(", ")}` : null };
+  return {
+    hook,
+    subtitle,
+    hookStyles: componentOverrides(d.settings, hook),
+    subStyles: componentOverrides(d.settings, subtitle),
+    invalid: bad.length ? `komponen tidak dikenal: ${bad.join(", ")}` : null,
+  };
 }
