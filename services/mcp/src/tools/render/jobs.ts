@@ -136,7 +136,9 @@ async function resolveSpec(
   }
   const title = input.title ?? row.title;
   const plan_id = input.plan_id !== undefined ? input.plan_id : row.plan_id;
-  if (input.patch && drafts.update) await drafts.update(ctx, row.draft_id, { title, plan_id, spec: parsed.data });
+  // Only the spec is written back: a still's title ("Still – …") or a one-off plan_id must not become the draft's,
+  // or the full render queued later from the same draft_id is listed under the still's title.
+  if (input.patch && drafts.update) await drafts.update(ctx, row.draft_id, { title: row.title, plan_id: row.plan_id, spec: parsed.data });
   return { title, plan_id, spec: parsed.data, draft_id: row.draft_id };
 }
 

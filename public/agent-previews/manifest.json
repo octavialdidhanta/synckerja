@@ -7,98 +7,415 @@
       "label": "Subtitle per frasa",
       "seconds": 3,
       "video": "subtitle.mp4",
-      "poster": "subtitle.jpg"
+      "poster": "subtitle.jpg",
+      "styles": {
+        "sub": {
+          "size": 9,
+          "color": "#FFFFFF",
+          "stroke": "#000000",
+          "stroke_width": 0.14,
+          "bold": true,
+          "y": -0.54
+        }
+      },
+      "texts": [
+        {
+          "text": "sate kambingnya empuk",
+          "start": 0,
+          "end": 1.5,
+          "style": "sub",
+          "anim": "none"
+        },
+        {
+          "text": "bumbunya meresap",
+          "start": 1.5,
+          "end": 3,
+          "style": "sub",
+          "anim": "none"
+        }
+      ]
     },
     {
       "key": "subtitle_pop",
       "label": "Subtitle pop",
       "seconds": 3,
       "video": "subtitle_pop.mp4",
-      "poster": "subtitle_pop.jpg"
+      "poster": "subtitle_pop.jpg",
+      "styles": {
+        "sub": {
+          "size": 9,
+          "color": "#FFFFFF",
+          "stroke": "#000000",
+          "stroke_width": 0.14,
+          "bold": true,
+          "y": -0.54
+        }
+      },
+      "texts": [
+        {
+          "text": "sate kambingnya empuk",
+          "start": 0,
+          "end": 1.5,
+          "style": "sub",
+          "anim": "pop"
+        },
+        {
+          "text": "bumbunya meresap",
+          "start": 1.5,
+          "end": 3,
+          "style": "sub",
+          "anim": "pop"
+        }
+      ]
     },
     {
       "key": "subtitle_highlight",
       "label": "Subtitle kata menyala",
       "seconds": 3,
       "video": "subtitle_highlight.mp4",
-      "poster": "subtitle_highlight.jpg"
+      "poster": "subtitle_highlight.jpg",
+      "styles": {
+        "sub": {
+          "size": 9,
+          "color": "#FFFFFF",
+          "stroke": "#000000",
+          "stroke_width": 0.14,
+          "bold": true,
+          "y": -0.54,
+          "highlight": "#FFD640"
+        }
+      },
+      "texts": [
+        {
+          "text": "sate kambingnya empuk banget",
+          "start": 0,
+          "end": 3,
+          "style": "sub",
+          "anim": "highlight",
+          "words": [
+            {
+              "text": "sate",
+              "start": 0,
+              "end": 0.6
+            },
+            {
+              "text": "kambingnya",
+              "start": 0.6,
+              "end": 1.4
+            },
+            {
+              "text": "empuk",
+              "start": 1.4,
+              "end": 2.1
+            },
+            {
+              "text": "banget",
+              "start": 2.1,
+              "end": 3
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "hook_pop_plain",
       "label": "Hook pop",
       "seconds": 2.5,
       "video": "hook_pop_plain.mp4",
-      "poster": "hook_pop_plain.jpg"
+      "poster": "hook_pop_plain.jpg",
+      "styles": {
+        "hook": {
+          "size": 16,
+          "color": "#FFD640",
+          "stroke": "#000000",
+          "stroke_width": 0.1,
+          "bold": true,
+          "y": 0.45
+        }
+      },
+      "texts": [
+        {
+          "text": "STOP! Jangan scroll dulu",
+          "start": 0.1,
+          "end": 2.5,
+          "style": "hook",
+          "anim": "pop"
+        }
+      ]
     },
     {
       "key": "hook_pop",
       "label": "Hook pop / getar",
       "seconds": 2.5,
       "video": "hook_pop.mp4",
-      "poster": "hook_pop.jpg"
+      "poster": "hook_pop.jpg",
+      "styles": {
+        "hook": {
+          "size": 16,
+          "color": "#FFD640",
+          "stroke": "#000000",
+          "stroke_width": 0.1,
+          "bold": true,
+          "y": 0.45
+        }
+      },
+      "texts": [
+        {
+          "text": "STOP! Jangan scroll dulu",
+          "start": 0.1,
+          "end": 2.5,
+          "style": "hook",
+          "anim": "pop_shake"
+        }
+      ]
     },
     {
       "key": "judul_ketik",
       "label": "Judul diketik",
       "seconds": 3,
       "video": "judul_ketik.mp4",
-      "poster": "judul_ketik.jpg"
+      "poster": "judul_ketik.jpg",
+      "styles": {
+        "judul": {
+          "size": 13,
+          "color": "#FFFFFF",
+          "stroke": "#000000",
+          "stroke_width": 0.1,
+          "bold": true,
+          "y": 0.35
+        }
+      },
+      "texts": [
+        {
+          "text": "Sop Sumsum Kambing",
+          "start": 0,
+          "end": 3,
+          "style": "judul",
+          "anim": "typewriter"
+        }
+      ]
     },
     {
       "key": "menu_label",
       "label": "Label nama menu",
       "seconds": 3,
       "video": "menu_label.mp4",
-      "poster": "menu_label.jpg"
+      "poster": "menu_label.jpg",
+      "styles": {
+        "menu": {
+          "size": 8,
+          "color": "#1A1A1A",
+          "bg": "#F6E27A",
+          "font": "instrument-serif",
+          "x": -0.85,
+          "y": -0.45
+        }
+      },
+      "texts": [
+        {
+          "text": "Sate Kambing Full Daging",
+          "start": 0.2,
+          "end": 3,
+          "style": "menu",
+          "anim": "menu_label"
+        }
+      ]
     },
     {
       "key": "label_info",
       "label": "Label info slide",
       "seconds": 3,
       "video": "label_info.mp4",
-      "poster": "label_info.jpg"
+      "poster": "label_info.jpg",
+      "styles": {
+        "info": {
+          "size": 8,
+          "color": "#FFFFFF",
+          "bg": "#7A181E",
+          "bold": true,
+          "y": 0.1
+        }
+      },
+      "texts": [
+        {
+          "text": "Buka setiap hari 10.00–22.00",
+          "start": 0.2,
+          "end": 3,
+          "style": "info",
+          "anim": "slide"
+        }
+      ]
     },
     {
       "key": "teks_fade",
       "label": "Teks fade / pop",
       "seconds": 3,
       "video": "teks_fade.mp4",
-      "poster": "teks_fade.jpg"
+      "poster": "teks_fade.jpg",
+      "styles": {
+        "teks": {
+          "size": 11,
+          "color": "#FFFFFF",
+          "stroke": "#000000",
+          "stroke_width": 0.1,
+          "bold": true
+        }
+      },
+      "texts": [
+        {
+          "text": "Dibakar langsung",
+          "start": 0,
+          "end": 1.5,
+          "style": "teks",
+          "anim": "fade"
+        },
+        {
+          "text": "di depan kamu",
+          "start": 1.5,
+          "end": 3,
+          "style": "teks",
+          "anim": "pop"
+        }
+      ]
     },
     {
       "key": "halftone",
       "label": "Transisi halftone",
       "seconds": 2.5,
       "video": "halftone.mp4",
-      "poster": "halftone.jpg"
+      "poster": "halftone.jpg",
+      "styles": {
+        "teks": {
+          "size": 11,
+          "color": "#FFFFFF",
+          "stroke": "#000000",
+          "stroke_width": 0.1,
+          "bold": true
+        }
+      },
+      "texts": [
+        {
+          "text": "Sampai ketemu!",
+          "start": 0,
+          "end": 1.4,
+          "style": "teks",
+          "anim": "none"
+        }
+      ]
     },
     {
       "key": "wa_button",
       "label": "Tombol WhatsApp",
       "seconds": 3,
       "video": "wa_button.mp4",
-      "poster": "wa_button.jpg"
+      "poster": "wa_button.jpg",
+      "styles": {
+        "cta_wa": {
+          "size": 9,
+          "bg": "#25D366",
+          "color": "#FFFFFF",
+          "bold": true,
+          "y": -0.35
+        }
+      },
+      "texts": [
+        {
+          "text": "Pesan via WhatsApp",
+          "start": 0.2,
+          "end": 3,
+          "style": "cta_wa",
+          "anim": "wa_button"
+        }
+      ]
     },
     {
       "key": "lokasi_rise",
       "label": "Label lokasi naik",
       "seconds": 3,
       "video": "lokasi_rise.mp4",
-      "poster": "lokasi_rise.jpg"
+      "poster": "lokasi_rise.jpg",
+      "styles": {
+        "cta_lokasi": {
+          "size": 7,
+          "color": "#FFFFFF",
+          "bg": "#000000",
+          "bg_alpha": 0.6,
+          "bold": true,
+          "y": -0.6
+        }
+      },
+      "texts": [
+        {
+          "text": "📍 Sate Sultan PIK",
+          "start": 0.2,
+          "end": 3,
+          "style": "cta_lokasi",
+          "anim": "rise"
+        }
+      ]
     },
     {
       "key": "hook_condensed_blur",
       "label": "Hook condensed + blur",
       "seconds": 2.5,
       "video": "hook_condensed_blur.mp4",
-      "poster": "hook_condensed_blur.jpg"
+      "poster": "hook_condensed_blur.jpg",
+      "styles": {
+        "hook_top": {
+          "size": 22,
+          "font": "anton",
+          "color": "#FFFFFF",
+          "hollow": true,
+          "y": 0.58
+        },
+        "hook": {
+          "size": 46,
+          "font": "anton",
+          "color": "#FFD640",
+          "y": 0.36
+        }
+      },
+      "texts": [
+        {
+          "text": "STOP THE",
+          "start": 0.1,
+          "end": 2.3,
+          "style": "hook_top",
+          "anim": "pop_blur"
+        },
+        {
+          "text": "HOOK!",
+          "start": 0.2,
+          "end": 2.3,
+          "style": "hook",
+          "anim": "pop_blur"
+        }
+      ]
     },
     {
       "key": "behind_person",
       "label": "Teks di belakang orang",
       "seconds": 2.5,
       "video": "behind_person.mp4",
-      "poster": "behind_person.jpg"
+      "poster": "behind_person.jpg",
+      "styles": {
+        "big": {
+          "size": 30,
+          "color": "#FFD640",
+          "bold": true,
+          "y": 0.42
+        }
+      },
+      "texts": [
+        {
+          "text": "HOOK!",
+          "start": 0.1,
+          "end": 2.5,
+          "style": "big",
+          "anim": "pop",
+          "behind_person": true
+        }
+      ]
     }
   ]
 }

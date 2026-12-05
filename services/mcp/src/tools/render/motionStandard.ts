@@ -7,11 +7,11 @@ import type { CatalogTextBlocks } from "../../db/catalog";
 
 export const MOTION_STYLE_KEY = "motion";
 
-export const HOOK_MOTIONS: Record<string, { anim: "pop" | "pop_shake" | "pop_blur"; behind: boolean; font?: "anton" }> = {
+export const HOOK_MOTIONS: Record<string, { anim: "pop" | "pop_shake" | "pop_blur"; behind: boolean; font?: "anton"; look?: "condensed" }> = {
   hook_pop_plain: { anim: "pop", behind: false },
   hook_pop: { anim: "pop_shake", behind: false },
   behind_person: { anim: "pop", behind: true },
-  hook_condensed_blur: { anim: "pop_blur", behind: false, font: "anton" },
+  hook_condensed_blur: { anim: "pop_blur", behind: false, font: "anton", look: "condensed" },
 };
 
 export const SUBTITLE_MOTIONS = {
