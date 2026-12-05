@@ -21,6 +21,7 @@ describe("motion standar", () => {
       subtitle: "subtitle_highlight",
       hookStyles: null,
       subStyles: null,
+      autoStyles: null,
       invalid: null,
     });
     expect(motionStandard({})).toEqual({ hook: null, subtitle: null, invalid: null });

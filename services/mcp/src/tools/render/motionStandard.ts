@@ -51,7 +51,16 @@ export const COMPONENT_STYLES: Record<string, Record<string, string>> = {
   subtitle: { sub: "sub" },
   subtitle_pop: { sub: "sub" },
   subtitle_highlight: { sub: "sub" },
+  // Used automatically by their element (no pick): their Atur settings always apply.
+  judul_ketik: { judul: "judul" },
+  menu_label: { menu: "menu" },
+  label_info: { info: "info" },
+  wa_button: { cta_wa: "cta_wa" },
+  lokasi_rise: { cta_lokasi: "cta_lokasi" },
 };
+
+/** Components a draft uses by element (label nama menu, info, judul, CTWA closer), not by a Motion standar pick. */
+export const AUTO_COMPONENTS = ["judul_ketik", "menu_label", "label_info", "wa_button", "lokasi_rise"] as const;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const NUM: Record<string, [number, number]> = { stroke_width: [0, 1], size: [2, 60], y: [-1, 1] };
@@ -88,6 +97,12 @@ function componentOverrides(settings: unknown, key: string | null): Record<strin
   return Object.keys(out).length ? out : null;
 }
 
+function autoOverrides(settings: unknown): Record<string, StyleOverride> | null {
+  const out: Record<string, StyleOverride> = {};
+  for (const key of AUTO_COMPONENTS) Object.assign(out, componentOverrides(settings, key) ?? {});
+  return Object.keys(out).length ? out : null;
+}
+
 export interface MotionStandard {
   hook: HookMotion | null;
   subtitle: SubtitleMotion | null;
@@ -95,6 +110,8 @@ export interface MotionStandard {
   hookStyles?: Record<string, StyleOverride> | null;
   /** Same for the picked subtitle (sub). */
   subStyles?: Record<string, StyleOverride> | null;
+  /** Atur settings of the automatic components, keyed by draft style (judul, menu, info, cta_wa, cta_lokasi). */
+  autoStyles?: Record<string, StyleOverride> | null;
   /** Something was stored but could not be read (bad JSON or an unknown component). */
   invalid: string | null;
 }
@@ -122,6 +139,7 @@ export function motionStandard(gaya: CatalogTextBlocks): MotionStandard {
     subtitle,
     hookStyles: componentOverrides(d.settings, hook),
     subStyles: componentOverrides(d.settings, subtitle),
+    autoStyles: autoOverrides(d.settings),
     invalid: bad.length ? `komponen tidak dikenal: ${bad.join(", ")}` : null,
   };
 }

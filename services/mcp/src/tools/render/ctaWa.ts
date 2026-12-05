@@ -8,7 +8,7 @@
 import { z } from "zod";
 import type { CatalogTextBlocks } from "../../db/catalog";
 import type { RenderSpecV1 } from "./renderSpec";
-import { extractHexColors, luminance } from "./draft";
+export { CTA_STYLE_KEYS, ctaStyles } from "./gayaStyles";
 
 export const ctaWaInput = z
   .object({
@@ -28,46 +28,6 @@ export const ctaWaInput = z
 export type CtaWaInput = z.infer<typeof ctaWaInput>;
 
 export const CTA_AGENT_VERSION = "0.1.23";
-export const CTA_STYLE_KEYS = ["cta_wa", "cta_lokasi", "cta_brand"] as const;
-
-function line(teks: string, re: RegExp): string {
-  return teks.split(/\r?\n/).find((l) => re.test(l)) ?? "";
-}
-
-/** Hex colour written right after a colour word anywhere in the text ("maroon #7A181E"). */
-function hexAfter(teks: string, word: string): string | null {
-  const m = new RegExp(`${word}\\s*\\(?\\s*(#[0-9a-fA-F]{6})`, "i").exec(teks);
-  return m ? m[1]!.toUpperCase() : null;
-}
-
-export function ctaStyles(gaya: CatalogTextBlocks): Record<(typeof CTA_STYLE_KEYS)[number], RenderSpecV1["styles"][string]> {
-  const teks = gaya.teks ?? "";
-  const closer = line(teks, /penutup[^\n]*(ctwa|whats\s?app)/i);
-  const hx = extractHexColors(closer);
-  const green = hx.find((h) => {
-    const n = parseInt(h.slice(1), 16);
-    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-    return g > r + 40 && g > b + 20;
-  });
-  const brandFill = hexAfter(closer, "krem") ?? hx.find((h) => luminance(h) > 0.8 && h !== green) ?? "#FFFFFF";
-  const brandStroke = /maroon/i.test(closer) ? hexAfter(teks, "maroon") : null;
-  return {
-    cta_wa: { size: 9, color: "#FFFFFF", bg: green ?? "#25D366", bg_alpha: 1, bold: true, font: "poppins", y: -0.2, max_width: 0.8 },
-    cta_lokasi: { size: 7, color: "#FFFFFF", bg: "#000000", bg_alpha: 0.6, bold: true, font: "poppins", y: -0.36, max_width: 0.8 },
-    cta_brand: {
-      size: 13,
-      color: brandFill,
-      stroke: brandStroke ?? "#000000",
-      stroke_width: 0.14,
-      bold: true,
-      font: "poppins",
-      // Just above the button, so the whole closer sits in the lower third and never covers a sign or emblem
-      // that storefront footage usually shows higher up.
-      y: -0.04,
-      max_width: 0.9,
-    },
-  };
-}
 
 /** The closer texts, timed inside [start, end]. */
 export function ctaTexts(cta: CtaWaInput, start: number, end: number): RenderSpecV1["texts"] {

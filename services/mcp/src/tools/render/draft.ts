@@ -5,7 +5,21 @@
  */
 import { z } from "zod";
 import { isNoVoMarker, timingSeconds } from "../content/voMarker";
-import { CTA_AGENT_VERSION, ctaStyles, ctaTexts, ctaWaInput } from "./ctaWa";
+import { CTA_AGENT_VERSION, ctaTexts, ctaWaInput } from "./ctaWa";
+import {
+  ctaStyles,
+  defaultRenderStyles,
+  extractHexColors,
+  gayaLine,
+  infoLabelStyle,
+  judulLabelStyle,
+  luminance,
+  menuLabelStyle,
+  spokenHighlight,
+  subtitleLine,
+} from "./gayaStyles";
+
+export { defaultRenderStyles, extractHexColors, gayaSize, infoLabelStyle, judulLabelStyle, luminance, menuLabelStyle } from "./gayaStyles";
 import type { McpAuthContext } from "../../authz/context";
 import type { CatalogTextBlocks } from "../../db/catalog";
 import { renderSpecV1, specDuration, type RenderSpecV1 } from "./renderSpec";
@@ -132,114 +146,6 @@ export type BriefDraftHint = {
   suggested_vo_file: string | null;
 };
 
-const HEX = /#([0-9a-fA-F]{6})\b/g;
-const BRAND_SKIP = new Set(["#7A181E", "#F7F3EA"]);
-
-export function extractHexColors(text: string): string[] {
-  const out: string[] = [];
-  for (const m of text.matchAll(HEX)) {
-    const hex = `#${m[1]!.toUpperCase()}`;
-    if (!out.includes(hex)) out.push(hex);
-  }
-  return out;
-}
-
-/** Relative luminance 0..1 of a #RRGGBB colour. */
-export function luminance(hex: string): number {
-  const n = Number.parseInt(hex.slice(1), 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-}
-
-/** Font size written on a Gaya baku line: "(±17)", "ukuran minimal 15", "ukuran 12". */
-export function gayaSize(line: string): number | null {
-  const m = /(?:ukuran(?:\s+(?:besar|minimal|min\.?))?\s*\(?\s*±?|±)\s*(\d{1,2})\b/i.exec(line);
-  if (!m) return null;
-  const n = Number(m[1]);
-  return n >= 4 && n <= 40 ? n : null;
-}
-
-/** The standard subtitle line of Gaya baku teks: the first "Subtitle" line that is not marked as a variant. */
-function subtitleLine(teks: string): string {
-  const lines = teks.split(/\r?\n/).filter((l) => /^\s*-?\s*subtitle/i.test(l));
-  return lines.find((l) => !/varian/i.test(l)) ?? lines[0] ?? "";
-}
-
-/** CapCut-like defaults; refine from Gaya baku teks (per-element lines: hex, font, size, posisi aman) when present. */
-export function defaultRenderStyles(gaya: CatalogTextBlocks): RenderSpecV1["styles"] {
-  const teks = gaya.teks ?? "";
-  const hexes = extractHexColors(teks);
-  const hookLine = gayaLine(teks, /^\s*-?\s*hook/i);
-  const hookHexes = extractHexColors(hookLine);
-  const hookYellow = [...hookHexes, ...hexes].find((h) => h === "#FFD640");
-  const hookColor = hookYellow ?? hookHexes.find((h) => !BRAND_SKIP.has(h) && h !== "#FFFFFF") ?? hexes.find((h) => !BRAND_SKIP.has(h) && h !== "#FFFFFF") ?? "#FFFFFF";
-  const hookFont: "poppins" | "instrument-serif" = /Instrument Serif/i.test(hookLine) && !/Poppins/i.test(hookLine)
-    ? "instrument-serif"
-    : hookLine
-      ? "poppins"
-      : /Instrument Serif/i.test(teks) ? "instrument-serif" : "poppins";
-  const subLine = subtitleLine(teks);
-  const subHexes = extractHexColors(subLine).filter((h) => h !== "#FFD640");
-  const subColor = subHexes.find((h) => luminance(h) > 0.6) ?? "#FFFFFF";
-  const subStroke = subHexes.find((h) => luminance(h) < 0.3) ?? "#000000";
-  // Safe area: 14% top → CapCut y ≈ 0.72; 20% bottom → y ≈ -0.6 (AgentReel: y up).
-  const hookY = /14%\s*atas/i.test(teks) ? 0.72 : 0.32;
-  const subY = /20%\s*bawah/i.test(teks) ? -0.6 : -0.54;
-
-  return {
-    hook: {
-      size: gayaSize(hookLine) ?? 11,
-      color: hookColor,
-      stroke: "#000000",
-      stroke_width: 0.14,
-      bold: true,
-      font: hookFont,
-      y: hookY,
-      max_width: 0.88,
-    },
-    sub: {
-      size: gayaSize(subLine) ?? 9,
-      color: subColor,
-      stroke: subStroke,
-      stroke_width: subStroke === "#000000" ? 0.12 : 0.16,
-      bold: true,
-      font: "poppins",
-      y: subY,
-      max_width: 0.9,
-    },
-  };
-}
-
-/**
- * Title / step label ("Judul / langkah" line, e.g. Rocky's yellow typed box): box colour = light hex, text = dark hex,
- * Instrument Serif when the line says so, size from "ukuran minimal N". Typed in with the growing box (menu_label).
- */
-export function judulLabelStyle(gaya: CatalogTextBlocks): RenderSpecV1["styles"][string] {
-  const line = gayaLine(gaya.teks ?? "", /^\s*-?\s*judul/i);
-  const hx = extractHexColors(line);
-  const bg = hx.find((h) => luminance(h) > 0.6) ?? "#FAFD96";
-  const color = hx.find((h) => luminance(h) < 0.3) ?? "#111111";
-  const serif = !line || /Instrument Serif/i.test(line);
-  return {
-    size: gayaSize(line) ?? 15,
-    color,
-    bg,
-    bg_alpha: 1,
-    bold: !serif,
-    font: serif ? "instrument-serif" : "poppins",
-    x: -0.42,
-    y: 0.62,
-    max_width: 0.8,
-  };
-}
-
-/** The Gaya baku teks line that starts with a label (for example "Label nama menu"), or "". */
-function gayaLine(teks: string, label: RegExp): string {
-  return teks.split(/\r?\n/).find((l) => label.test(l)) ?? "";
-}
-
 /**
  * What the Agent animates on the hook and the subtitle. The Motion standar picked in Bank Motion Graphic (Gaya baku
  * "motion") wins; without it the Gaya baku teks wording decides: the spoken word lit in the subtitle ("kata yang lagi
@@ -262,12 +168,8 @@ export function gayaAnimations(gaya: CatalogTextBlocks): {
   const subLine = subtitleLine(teks);
   const spoken = /(diucapkan|diucapin|diomongin|spoken)/i.test(subLine);
   const cut = /tanpa animasi|langsung ganti/i.test(subLine);
-  // Colour of the lit word: from the Subtitle line that describes the spoken word (the standard one, or a variant
-  // when Motion standar picks "kata menyala" while the standard line is a plain cut), else Gaya kuning.
-  const spokenLine = spoken
-    ? subLine
-    : (teks.split(/\r?\n/).find((l) => /^\s*-?\s*subtitle/i.test(l) && /(diucapkan|diucapin|diomongin|spoken)/i.test(l)) ?? "");
-  const lit = extractHexColors(spokenLine).find((h) => h !== "#FFFFFF" && h !== "#000000") ?? null;
+  // Colour of the lit word: the Subtitle line that describes the spoken word (standard or variant), else Gaya kuning.
+  const lit = spokenHighlight(gaya);
   const m = motionStandard(gaya);
   const hookPick = m.hook ? HOOK_MOTIONS[m.hook] : null;
   const sub = m.subtitle ? SUBTITLE_MOTIONS[m.subtitle] : spoken ? "highlight" : cut ? "none" : "pop";
@@ -280,37 +182,6 @@ export function gayaAnimations(gaya: CatalogTextBlocks): {
     highlight: sub === "highlight" ? (lit ?? "#FFD640") : null,
     source: { hook: m.hook ? "motion" : "teks", sub: m.subtitle ? "motion" : "teks" },
     invalid: m.invalid,
-  };
-}
-
-/** Info label (berat porsi, lama masak, best seller): the Gaya baku "Label info" box colour (else neutral dark), white text, slides in. */
-export function infoLabelStyle(gaya: CatalogTextBlocks): RenderSpecV1["styles"][string] {
-  const line = gayaLine(gaya.teks ?? "", /label info/i);
-  // No colour in this organization's Gaya baku: a neutral dark box, never another brand's colour.
-  const bg = extractHexColors(line).find((h) => h !== "#FFFFFF");
-  return { size: 8, color: "#FFFFFF", bg: bg ?? "#222222", bg_alpha: bg ? 1 : 0.85, bold: true, font: "poppins", y: 0.5, max_width: 0.8 };
-}
-
-/**
- * Menu label under the food (see specChecks MENU_SAFE_Y). When Gaya baku teks has a "Label nama menu" line with a
- * box colour, that look is used (white bold on the colour); otherwise the reference look (pale yellow, black serif).
- */
-export function menuLabelStyle(gaya: CatalogTextBlocks = {}): RenderSpecV1["styles"][string] {
-  const line = gayaLine(gaya.teks ?? "", /label nama menu/i);
-  const box = extractHexColors(line).find((h) => h !== "#FFFFFF");
-  if (box) {
-    return { size: 10, color: "#FFFFFF", bg: box, bg_alpha: 1, bold: true, font: "poppins", x: -0.42, y: -0.5, max_width: 0.72 };
-  }
-  return {
-    size: 10,
-    color: "#1A1A1A",
-    bg: "#F6E27A",
-    bg_alpha: 1,
-    bold: false,
-    font: "instrument-serif",
-    x: -0.42,
-    y: -0.5,
-    max_width: 0.72,
   };
 }
 
@@ -338,10 +209,13 @@ export function buildDraftSpec(
   } else {
     warnings.push("Gaya baku blok 'teks' kosong; memakai style CapCut default.");
   }
+  // Label nama menu, info and judul: Gaya baku teks, then the brand's Atur settings of those components.
+  const auto = motionStandard(gaya).autoStyles ?? {};
+  const labelStyle = (name: string, base: RenderSpecV1["styles"][string]) => ({ ...base, ...(styleOnly(auto[name]) ?? {}) });
   const wantsMenu = (input.texts ?? []).some((t) => t.style === "menu");
-  if (wantsMenu) styles.menu = menuLabelStyle(gaya);
-  if ((input.texts ?? []).some((t) => t.style === "info")) styles.info = infoLabelStyle(gaya);
-  if ((input.texts ?? []).some((t) => t.style === "judul")) styles.judul = judulLabelStyle(gaya);
+  if (wantsMenu) styles.menu = labelStyle("menu", menuLabelStyle(gaya));
+  if ((input.texts ?? []).some((t) => t.style === "info")) styles.info = labelStyle("info", infoLabelStyle(gaya));
+  if ((input.texts ?? []).some((t) => t.style === "judul")) styles.judul = labelStyle("judul", judulLabelStyle(gaya));
   const anims = gayaAnimations(gaya);
   if (anims.highlight && styles.sub) styles.sub.highlight = anims.highlight;
   if (anims.hookFont && styles.hook) styles.hook.font = anims.hookFont;
@@ -735,6 +609,9 @@ export async function draftRenderJobResult(
     start = Math.max(0, Math.min(start, end - 1));
     end = Math.max(end, start + 1);
     const styles = ctaStyles(gaya);
+    // The brand's Atur settings of Tombol WhatsApp and Label lokasi naik.
+    const auto = motionStandard(gaya).autoStyles ?? {};
+    for (const k of ["cta_wa", "cta_lokasi"] as const) Object.assign(styles[k], styleOnly(auto[k]) ?? {});
     spec.styles = { ...spec.styles, ...styles };
     spec.texts = [...spec.texts, ...ctaTexts(input.cta_wa, Math.round(start * 100) / 100, Math.round(end * 100) / 100)];
     warnings.push(

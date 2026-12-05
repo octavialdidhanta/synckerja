@@ -43,11 +43,14 @@ export type TunedStyle = TextStyle & { behind?: boolean };
 /** The sample styles with their behind flag read from the sample texts (what an untouched component looks like). */
 export function baseStyles(
   entry: ManifestComponent,
+  brand?: Record<string, TextStyle> | null,
 ): Record<string, TunedStyle> {
   const out: Record<string, TunedStyle> = {};
   for (const [name, st] of Object.entries(entry.styles)) {
+    // The brand's own style (what the draft gives this element from Gaya baku) replaces the Agent sample's.
+    const look = brand?.[name] ?? st;
     const behind = entry.texts.some((t) => t.style === name && t.behind_person);
-    out[name] = behind ? { ...st, behind: true } : { ...st };
+    out[name] = behind ? { ...look, behind: true } : { ...look };
   }
   return out;
 }
@@ -55,9 +58,10 @@ export function baseStyles(
 export function tunedStyles(
   entry: ManifestComponent,
   tuning: Record<string, StyleTuning> | undefined,
+  brand?: Record<string, TextStyle> | null,
 ): Record<string, TunedStyle> {
   const out: Record<string, TunedStyle> = {};
-  for (const [name, st] of Object.entries(baseStyles(entry)))
+  for (const [name, st] of Object.entries(baseStyles(entry, brand)))
     out[name] = { ...st, ...(tuning?.[name] as Partial<TunedStyle>) };
   return entry.key === "hook_condensed_blur" ? stackCondensed(out) : out;
 }
@@ -77,9 +81,10 @@ export function tunedTexts(
 export function tuningDiff(
   entry: ManifestComponent,
   styles: Record<string, TextStyle>,
+  brand?: Record<string, TextStyle> | null,
 ): Record<string, StyleTuning> {
   const out: Record<string, StyleTuning> = {};
-  const base = baseStyles(entry);
+  const base = baseStyles(entry, brand);
   for (const s of entry.settings) {
     const now = (styles as Record<string, TunedStyle>)[s.style]?.[
       s.prop as keyof TunedStyle

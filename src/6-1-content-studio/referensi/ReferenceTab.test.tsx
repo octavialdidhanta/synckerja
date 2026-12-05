@@ -268,6 +268,13 @@ beforeEach(() => {
                 texts: [],
                 settings: [],
               },
+              {
+                key: "menu_label",
+                seconds: 3,
+                styles: { menu: { size: 8 } },
+                texts: [],
+                settings: [],
+              },
             ],
           }),
           { status: 200 },
@@ -554,6 +561,25 @@ describe("ReferenceTab", () => {
       },
     ]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("Bank Motion Graphic: automatic labels can be tuned too (no standard pick)", async () => {
+    renderTab();
+    fireEvent.click(screen.getByText("★ Bank Motion Graphic"));
+    expect(screen.queryByLabelText("Atur Transisi halftone")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Atur Label nama menu"));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Atur Label nama menu",
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("Simpan tes"));
+    });
+    expect(styleSaves).toEqual([
+      {
+        key: "motion",
+        body: '{"settings":{"menu_label":{"hook":{"color":"#FF5500"}}}}',
+      },
+    ]);
   });
 
   it("shows a box's older versions and restores one into the editor before saving", async () => {
