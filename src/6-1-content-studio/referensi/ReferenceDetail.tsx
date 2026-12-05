@@ -13,14 +13,29 @@ import {
   MOTION_ROLES,
 } from "./agentComponents";
 import { MotionStatusBadge } from "./ReferenceCards";
-import { fmtT, type RefBeat, type RefMotion, type Reference } from "./referenceData";
-import { probeReferensi, referensiFileError, referensiPlayUrl, referensiRootLabel, type ReferensiRoot } from "./referensiPlay";
+import {
+  fmtT,
+  type RefBeat,
+  type RefMotion,
+  type Reference,
+} from "./referenceData";
+import {
+  probeReferensi,
+  referensiFileError,
+  referensiPlayUrl,
+  referensiRootLabel,
+  type ReferensiRoot,
+} from "./referensiPlay";
 import type { Tone } from "./tone";
 /** `key` forces re-apply when the same segment is clicked again (katalog.html loopR). */
 export type Jump = { t: number; loop?: [number, number]; key?: number };
 
 /** Snap back to the loop start this many seconds before the end. Default matches katalog.html. */
-export function loopSeekTo(currentTime: number, seg: [number, number] | null, lead = 0.05): number | null {
+export function loopSeekTo(
+  currentTime: number,
+  seg: [number, number] | null,
+  lead = 0.05,
+): number | null {
   if (!seg) return null;
   const [start, end] = seg;
   if (!(end > start)) return null;
@@ -113,7 +128,8 @@ export function RefVideo({
       if (h > 50) onHeight(h);
     };
     report();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(report) : null;
+    const ro =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(report) : null;
     ro?.observe(videoEl);
     window.addEventListener("resize", report);
     return () => {
@@ -124,7 +140,8 @@ export function RefVideo({
 
   const ready = root === "ready" && src?.file === file && !err;
   if (!ready) {
-    const msg: React.ReactNode = err ?? (root === "ready" ? "Membuka video…" : referensiRootLabel(root));
+    const msg: React.ReactNode =
+      err ?? (root === "ready" ? "Membuka video…" : referensiRootLabel(root));
     // One wrapper so the text and button stack inside the flex box instead of becoming columns.
     return (
       <div className="rvph">
@@ -196,8 +213,17 @@ function ToneBlock({
               : "Palet perkiraan. Agent harus jalan dan folder referensi sudah diatur untuk mengukur dari frame."}
           </p>
           <div className="tone-actions">
-            <button type="button" className="pb" disabled={pinning || !onPin} onClick={() => onPin?.(tone)}>
-              {pinning ? "Menyimpan…" : pinned ? "Tone ini dipakai" : "Pakai tone ini"}
+            <button
+              type="button"
+              className="pb"
+              disabled={pinning || !onPin}
+              onClick={() => onPin?.(tone)}
+            >
+              {pinning
+                ? "Menyimpan…"
+                : pinned
+                  ? "Tone ini dipakai"
+                  : "Pakai tone ini"}
             </button>
           </div>
         </div>
@@ -245,12 +271,23 @@ export function RefDetail({
   };
   return (
     <div className="refw">
-      <RefVideo file={r.file} organizationId={organizationId} root={root} jump={jump} onHeight={(v) => v > 50 && setH(v)} />
+      <RefVideo
+        file={r.file}
+        organizationId={organizationId}
+        root={root}
+        jump={jump}
+        onHeight={(v) => v > 50 && setH(v)}
+      />
       <div className="rcol" style={h ? { maxHeight: h } : undefined}>
         {aside}
         <div className="gt">Struktur</div>
         {r.struktur.map((s, i) => (
-          <div key={i} className="rs" onClick={() => loopPart(s.a, s.b)} title="Putar berulang bagian ini">
+          <div
+            key={i}
+            className="rs"
+            onClick={() => loopPart(s.a, s.b)}
+            title="Putar berulang bagian ini"
+          >
             <span className="rt">
               {fmtT(s.a)}–{fmtT(s.b)}
             </span>
@@ -266,9 +303,14 @@ export function RefDetail({
           <div className="rvo">
             {r.vo.map((v, i) => {
               const next = r.vo[i + 1];
-              const end = v.b > v.a ? v.b : next && next.a > v.a ? next.a : v.a + 2;
+              const end =
+                v.b > v.a ? v.b : next && next.a > v.a ? next.a : v.a + 2;
               return (
-                <div key={i} onClick={() => loopPart(v.a, end)} title="Putar berulang baris ini">
+                <div
+                  key={i}
+                  onClick={() => loopPart(v.a, end)}
+                  title="Putar berulang baris ini"
+                >
                   <span className="rt">{fmtT(v.a)}</span>
                   {v.t}
                 </div>
@@ -294,7 +336,13 @@ export function RefDetail({
             <li key={i}>{x}</li>
           ))}
         </ul>
-        <ToneBlock tone={r.tone} folderReady={root === "ready"} pinned={tonePinned} pinning={pinning} onPin={onPinTone} />
+        <ToneBlock
+          tone={r.tone}
+          folderReady={root === "ready"}
+          pinned={tonePinned}
+          pinning={pinning}
+          onPin={onPinTone}
+        />
         {r.beats.length ? (
           <>
             <div className="gt" style={{ marginTop: 12 }}>
@@ -310,7 +358,8 @@ export function RefDetail({
           r.mg.map((x) => motionCard(x))
         ) : (
           <div className="hint2">
-            Belum dianalisa. Minta Claude: <b>"analisa motion graphic referensi ini"</b>.
+            Belum dianalisa. Minta Claude:{" "}
+            <b>"analisa motion graphic referensi ini"</b>.
           </div>
         )}
       </div>
@@ -351,30 +400,55 @@ export function MotionBank({
       onStandard={() => onStandard(c)}
     />
   );
+  const section = (title: string, hint: string, list: AgentComponent[]) => (
+    <section className="mlib-sec">
+      <div className="mlib-h">
+        <span className="gt">{title}</span>
+        <span className="hint2 inl">{hint}</span>
+      </div>
+      <div className="mlib">{list.map(cardOf)}</div>
+    </section>
+  );
   return (
     <>
       <h2>★ Bank Motion Graphic</h2>
       <div className="sub">
-        Komponen yang beneran bisa dirender Synckerja Agent. Videonya hasil render Agent sendiri, jadi begini persis yang keluar
-        di MP4. Pilih satu <b>standar</b> untuk Hook dan Subtitle; draft video berikutnya otomatis pakai itu.
+        Komponen yang beneran bisa dirender Synckerja Agent; videonya hasil
+        render Agent sendiri. Arahkan kursor atau ketuk kartu untuk memutar.
+        Pilih satu <b>standar</b> untuk Hook dan Subtitle, draft video
+        berikutnya otomatis pakai itu.
       </div>
       {MOTION_ROLES.map(({ role, label }) => (
         <div key={role}>
-          <div className="gt" style={{ marginTop: 14 }}>
-            {label}: pilih satu standar
-          </div>
-          {AGENT_COMPONENTS.filter((c) => c.role === role).map(cardOf)}
+          {section(
+            label,
+            "pilih satu standar",
+            AGENT_COMPONENTS.filter((c) => c.role === role),
+          )}
         </div>
       ))}
-      <div className="gt" style={{ marginTop: 18 }}>
-        Otomatis dipakai sesuai elemennya
-      </div>
-      {AGENT_COMPONENTS.filter((c) => !c.role).map(cardOf)}
-      <div className="gt" style={{ marginTop: 18 }}>
-        Dari referensi, belum ada komponennya ({backlog.length})
-      </div>
-      <div className="sub">Motion di video referensi yang Agent belum bisa bikin. Jadiin standar = bikin task &quot;Bikin komponen&quot;.</div>
-      {backlog.length ? backlog.map((o) => card(o.r, o.x)) : <div className="hint2">Semua motion referensi sudah ada komponennya.</div>}
+      {section(
+        "Otomatis",
+        "dipakai sesuai elemennya",
+        AGENT_COMPONENTS.filter((c) => !c.role),
+      )}
+      <section className="mlib-sec">
+        <div className="mlib-h">
+          <span className="gt">
+            Dari referensi, belum ada komponennya ({backlog.length})
+          </span>
+          <span className="hint2 inl">
+            Jadiin standar = bikin task &quot;Bikin komponen&quot;.
+          </span>
+        </div>
+        {backlog.length ? (
+          backlog.map((o) => card(o.r, o.x))
+        ) : (
+          <div className="hint2">
+            Semua motion referensi sudah ada komponennya.
+          </div>
+        )}
+      </section>
     </>
   );
 }
@@ -396,24 +470,67 @@ function ComponentCard({
 }) {
   const pv = componentPreview(c.key);
   const role = MOTION_ROLES.find((x) => x.role === c.role);
+  const play = (e: React.SyntheticEvent<HTMLVideoElement>) =>
+    void e.currentTarget.play().catch(() => undefined);
+  const stop = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    e.currentTarget.pause();
+    e.currentTarget.currentTime = 0;
+  };
   return (
-    <div className={"bt mgc lib" + (isStandard ? " std" : "")}>
-      <video className="pv" src={pv.video} poster={pv.poster} autoPlay muted loop playsInline preload="metadata" />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <b>{c.label}</b> <MotionStatusBadge status={status} />
-        {isStandard && role ? <span className="st ok std-tag">✓ Standar {role.label}</span> : null}
-        <div style={{ marginTop: 2 }}>{c.desc}</div>
-        <div className="hint2 tight">{used ? `Mirip ${used} motion di referensi.` : "Belum ada referensi yang mirip."}</div>
-        <div style={{ marginTop: 6 }}>
-          {role ? (
-            isStandard ? null : (
-              <button type="button" className="mini" disabled={saving} onClick={onStandard}>
-                ★ Jadiin standar {role.label}
-              </button>
-            )
-          ) : (
-            <span className="hint2 inl">Otomatis dipakai untuk {c.auto}.</span>
-          )}
+    <div className={"mcard" + (isStandard ? " std" : "")}>
+      <div className="mcard-media">
+        <video
+          src={pv.video}
+          poster={pv.poster}
+          muted
+          loop
+          playsInline
+          preload="none"
+          onMouseEnter={play}
+          onMouseLeave={stop}
+          onFocus={play}
+          onBlur={stop}
+          onClick={(e) => (e.currentTarget.paused ? play(e) : stop(e))}
+          tabIndex={0}
+          aria-label={`Putar contoh ${c.label}`}
+        />
+      </div>
+      <div className="mcard-body">
+        <div className="mcard-title" title={c.label}>
+          {c.label}
+        </div>
+        {isStandard && role ? (
+          <span className="st ok">✓ Standar {role.label}</span>
+        ) : null}
+        {status.state === "bisa" ? null : <MotionStatusBadge status={status} />}
+        <div className="mcard-desc" title={c.desc}>
+          {c.desc}
+        </div>
+        <div className="mcard-foot">
+          {role && !isStandard ? (
+            <button
+              type="button"
+              className="mini"
+              disabled={saving}
+              onClick={onStandard}
+              aria-label={`Jadikan ${c.label} standar ${role.label}`}
+            >
+              Jadikan standar
+            </button>
+          ) : null}
+          {!role ? (
+            <span className="hint2 inl" title={`Otomatis untuk ${c.auto}`}>
+              Untuk {c.auto}
+            </span>
+          ) : null}
+          {used ? (
+            <span
+              className="hint2 inl mcard-used"
+              title={`Mirip ${used} motion di referensi`}
+            >
+              {used} ref mirip
+            </span>
+          ) : null}
         </div>
       </div>
     </div>

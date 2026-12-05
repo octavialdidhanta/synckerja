@@ -5,6 +5,9 @@
     {
       "key": "subtitle",
       "label": "Subtitle per frasa",
+      "role": "subtitle",
+      "desc": "Teks VO berganti per frasa di bawah, tanpa animasi.",
+      "since": "0.1.10",
       "seconds": 3,
       "video": "subtitle.mp4",
       "poster": "subtitle.jpg",
@@ -33,11 +36,61 @@
           "style": "sub",
           "anim": "none"
         }
+      ],
+      "settings": [
+        {
+          "style": "sub",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "sub",
+          "prop": "stroke",
+          "label": "Warna outline",
+          "type": "color"
+        },
+        {
+          "style": "sub",
+          "prop": "stroke_width",
+          "label": "Tebal outline",
+          "type": "number",
+          "min": 0,
+          "max": 0.3,
+          "step": 0.01
+        },
+        {
+          "style": "sub",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 6,
+          "max": 14,
+          "step": 1
+        },
+        {
+          "style": "sub",
+          "prop": "font",
+          "label": "Font",
+          "type": "font"
+        },
+        {
+          "style": "sub",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "subtitle_pop",
       "label": "Subtitle pop",
+      "role": "subtitle",
+      "desc": "Tiap frasa subtitle muncul dengan pop kecil.",
+      "since": "0.1.10",
       "seconds": 3,
       "video": "subtitle_pop.mp4",
       "poster": "subtitle_pop.jpg",
@@ -66,11 +119,61 @@
           "style": "sub",
           "anim": "pop"
         }
+      ],
+      "settings": [
+        {
+          "style": "sub",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "sub",
+          "prop": "stroke",
+          "label": "Warna outline",
+          "type": "color"
+        },
+        {
+          "style": "sub",
+          "prop": "stroke_width",
+          "label": "Tebal outline",
+          "type": "number",
+          "min": 0,
+          "max": 0.3,
+          "step": 0.01
+        },
+        {
+          "style": "sub",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 6,
+          "max": 14,
+          "step": 1
+        },
+        {
+          "style": "sub",
+          "prop": "font",
+          "label": "Font",
+          "type": "font"
+        },
+        {
+          "style": "sub",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "subtitle_highlight",
       "label": "Subtitle kata menyala",
+      "role": "subtitle",
+      "desc": "Kata yang lagi diucapkan berubah warna dan sedikit membesar.",
+      "since": "0.1.10",
       "seconds": 3,
       "video": "subtitle_highlight.mp4",
       "poster": "subtitle_highlight.jpg",
@@ -115,11 +218,67 @@
             }
           ]
         }
+      ],
+      "settings": [
+        {
+          "style": "sub",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "sub",
+          "prop": "highlight",
+          "label": "Warna kata menyala",
+          "type": "color"
+        },
+        {
+          "style": "sub",
+          "prop": "stroke",
+          "label": "Warna outline",
+          "type": "color"
+        },
+        {
+          "style": "sub",
+          "prop": "stroke_width",
+          "label": "Tebal outline",
+          "type": "number",
+          "min": 0,
+          "max": 0.3,
+          "step": 0.01
+        },
+        {
+          "style": "sub",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 6,
+          "max": 14,
+          "step": 1
+        },
+        {
+          "style": "sub",
+          "prop": "font",
+          "label": "Font",
+          "type": "font"
+        },
+        {
+          "style": "sub",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "hook_pop_plain",
       "label": "Hook pop",
+      "role": "hook",
+      "desc": "Teks hook besar muncul dengan pop.",
+      "since": "0.1.10",
       "seconds": 2.5,
       "video": "hook_pop_plain.mp4",
       "poster": "hook_pop_plain.jpg",
@@ -141,11 +300,61 @@
           "style": "hook",
           "anim": "pop"
         }
+      ],
+      "settings": [
+        {
+          "style": "hook",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "hook",
+          "prop": "stroke",
+          "label": "Warna outline",
+          "type": "color"
+        },
+        {
+          "style": "hook",
+          "prop": "stroke_width",
+          "label": "Tebal outline",
+          "type": "number",
+          "min": 0,
+          "max": 0.3,
+          "step": 0.01
+        },
+        {
+          "style": "hook",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 10,
+          "max": 30,
+          "step": 1
+        },
+        {
+          "style": "hook",
+          "prop": "font",
+          "label": "Font",
+          "type": "font"
+        },
+        {
+          "style": "hook",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "hook_pop",
-      "label": "Hook pop / getar",
+      "label": "Hook pop + getar",
+      "role": "hook",
+      "desc": "Teks hook besar muncul pop lalu bergetar kecil.",
+      "since": "0.1.10",
       "seconds": 2.5,
       "video": "hook_pop.mp4",
       "poster": "hook_pop.jpg",
@@ -167,11 +376,61 @@
           "style": "hook",
           "anim": "pop_shake"
         }
+      ],
+      "settings": [
+        {
+          "style": "hook",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "hook",
+          "prop": "stroke",
+          "label": "Warna outline",
+          "type": "color"
+        },
+        {
+          "style": "hook",
+          "prop": "stroke_width",
+          "label": "Tebal outline",
+          "type": "number",
+          "min": 0,
+          "max": 0.3,
+          "step": 0.01
+        },
+        {
+          "style": "hook",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 10,
+          "max": 30,
+          "step": 1
+        },
+        {
+          "style": "hook",
+          "prop": "font",
+          "label": "Font",
+          "type": "font"
+        },
+        {
+          "style": "hook",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "judul_ketik",
       "label": "Judul diketik",
+      "role": "label",
+      "desc": "Judul muncul huruf per huruf seperti diketik.",
+      "since": "0.1.10",
       "seconds": 3,
       "video": "judul_ketik.mp4",
       "poster": "judul_ketik.jpg",
@@ -193,11 +452,52 @@
           "style": "judul",
           "anim": "typewriter"
         }
+      ],
+      "settings": [
+        {
+          "style": "judul",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "judul",
+          "prop": "stroke",
+          "label": "Warna outline",
+          "type": "color"
+        },
+        {
+          "style": "judul",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 8,
+          "max": 20,
+          "step": 1
+        },
+        {
+          "style": "judul",
+          "prop": "font",
+          "label": "Font",
+          "type": "font"
+        },
+        {
+          "style": "judul",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "menu_label",
       "label": "Label nama menu",
+      "role": "label",
+      "desc": "Nama menu diketik di kotak warna, kotak memanjang dari kiri.",
+      "since": "0.1.10",
       "seconds": 3,
       "video": "menu_label.mp4",
       "poster": "menu_label.jpg",
@@ -219,11 +519,52 @@
           "style": "menu",
           "anim": "menu_label"
         }
+      ],
+      "settings": [
+        {
+          "style": "menu",
+          "prop": "bg",
+          "label": "Warna kotak",
+          "type": "color"
+        },
+        {
+          "style": "menu",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "menu",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 6,
+          "max": 14,
+          "step": 1
+        },
+        {
+          "style": "menu",
+          "prop": "font",
+          "label": "Font",
+          "type": "font"
+        },
+        {
+          "style": "menu",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "label_info",
       "label": "Label info slide",
+      "role": "label",
+      "desc": "Label info berlatar warna masuk geser dari kiri.",
+      "since": "0.1.10",
       "seconds": 3,
       "video": "label_info.mp4",
       "poster": "label_info.jpg",
@@ -244,11 +585,46 @@
           "style": "info",
           "anim": "slide"
         }
+      ],
+      "settings": [
+        {
+          "style": "info",
+          "prop": "bg",
+          "label": "Warna kotak",
+          "type": "color"
+        },
+        {
+          "style": "info",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "info",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 6,
+          "max": 14,
+          "step": 1
+        },
+        {
+          "style": "info",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "teks_fade",
       "label": "Teks fade / pop",
+      "role": "teks",
+      "desc": "Teks biasa yang muncul memudar atau pop.",
+      "since": "0.1.10",
       "seconds": 3,
       "video": "teks_fade.mp4",
       "poster": "teks_fade.jpg",
@@ -276,11 +652,52 @@
           "style": "teks",
           "anim": "pop"
         }
+      ],
+      "settings": [
+        {
+          "style": "teks",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "teks",
+          "prop": "stroke",
+          "label": "Warna outline",
+          "type": "color"
+        },
+        {
+          "style": "teks",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 6,
+          "max": 20,
+          "step": 1
+        },
+        {
+          "style": "teks",
+          "prop": "font",
+          "label": "Font",
+          "type": "font"
+        },
+        {
+          "style": "teks",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "halftone",
       "label": "Transisi halftone",
+      "role": "transisi",
+      "desc": "Penutup: gambar jadi titik-titik cetak lalu putih (bisa dengan logo).",
+      "since": "0.1.10",
       "seconds": 2.5,
       "video": "halftone.mp4",
       "poster": "halftone.jpg",
@@ -301,11 +718,15 @@
           "style": "teks",
           "anim": "none"
         }
-      ]
+      ],
+      "settings": []
     },
     {
       "key": "wa_button",
       "label": "Tombol WhatsApp",
+      "role": "penutup",
+      "desc": "Tombol chat hijau pop lalu berdenyut pelan.",
+      "since": "0.1.23",
       "seconds": 3,
       "video": "wa_button.mp4",
       "poster": "wa_button.jpg",
@@ -326,11 +747,46 @@
           "style": "cta_wa",
           "anim": "wa_button"
         }
+      ],
+      "settings": [
+        {
+          "style": "cta_wa",
+          "prop": "bg",
+          "label": "Warna tombol",
+          "type": "color"
+        },
+        {
+          "style": "cta_wa",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "cta_wa",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 6,
+          "max": 14,
+          "step": 1
+        },
+        {
+          "style": "cta_wa",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "lokasi_rise",
       "label": "Label lokasi naik",
+      "role": "penutup",
+      "desc": "Label lokasi naik dari bawah sambil muncul.",
+      "since": "0.1.23",
       "seconds": 3,
       "video": "lokasi_rise.mp4",
       "poster": "lokasi_rise.jpg",
@@ -352,11 +808,46 @@
           "style": "cta_lokasi",
           "anim": "rise"
         }
+      ],
+      "settings": [
+        {
+          "style": "cta_lokasi",
+          "prop": "bg",
+          "label": "Warna kotak",
+          "type": "color"
+        },
+        {
+          "style": "cta_lokasi",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "cta_lokasi",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 5,
+          "max": 12,
+          "step": 1
+        },
+        {
+          "style": "cta_lokasi",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "hook_condensed_blur",
       "label": "Hook condensed + blur",
+      "role": "hook",
+      "desc": "Dua baris Anton: baris atas putih huruf outline, baris utama besar; muncul pop lalu keluar dengan blur.",
+      "since": "0.1.48",
       "seconds": 2.5,
       "video": "hook_condensed_blur.mp4",
       "poster": "hook_condensed_blur.jpg",
@@ -390,11 +881,61 @@
           "style": "hook",
           "anim": "pop_blur"
         }
+      ],
+      "settings": [
+        {
+          "style": "hook",
+          "prop": "color",
+          "label": "Warna baris utama",
+          "type": "color"
+        },
+        {
+          "style": "hook",
+          "prop": "size",
+          "label": "Ukuran baris utama",
+          "type": "number",
+          "min": 20,
+          "max": 60,
+          "step": 1
+        },
+        {
+          "style": "hook_top",
+          "prop": "color",
+          "label": "Warna baris atas",
+          "type": "color"
+        },
+        {
+          "style": "hook_top",
+          "prop": "hollow",
+          "label": "Baris atas huruf outline",
+          "type": "toggle"
+        },
+        {
+          "style": "hook_top",
+          "prop": "size",
+          "label": "Ukuran baris atas",
+          "type": "number",
+          "min": 10,
+          "max": 30,
+          "step": 1
+        },
+        {
+          "style": "hook_top",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
+        }
       ]
     },
     {
       "key": "behind_person",
-      "label": "Teks di belakang orang",
+      "label": "Hook di belakang orang",
+      "role": "hook",
+      "desc": "Teks hook besar di belakang orang: kepala/badan menutupi sebagian huruf. Shot tanpa orang: teksnya di depan.",
+      "since": "0.1.47",
       "seconds": 2.5,
       "video": "behind_person.mp4",
       "poster": "behind_person.jpg",
@@ -414,6 +955,38 @@
           "style": "big",
           "anim": "pop",
           "behind_person": true
+        }
+      ],
+      "settings": [
+        {
+          "style": "big",
+          "prop": "color",
+          "label": "Warna teks",
+          "type": "color"
+        },
+        {
+          "style": "big",
+          "prop": "size",
+          "label": "Ukuran",
+          "type": "number",
+          "min": 20,
+          "max": 50,
+          "step": 1
+        },
+        {
+          "style": "big",
+          "prop": "font",
+          "label": "Font",
+          "type": "font"
+        },
+        {
+          "style": "big",
+          "prop": "y",
+          "label": "Posisi atas–bawah",
+          "type": "number",
+          "min": -0.9,
+          "max": 0.9,
+          "step": 0.01
         }
       ]
     }
