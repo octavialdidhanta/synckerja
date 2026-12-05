@@ -9,6 +9,7 @@ import {
   COMPONENT_GROUPS,
   COMPONENT_SOURCES,
   componentSource,
+  bankComponents,
   filterComponents,
   type AgentComponent,
   type ComponentGroup,
@@ -488,11 +489,12 @@ export function MotionBank({
   );
   const [group, setGroup] = useState<ComponentGroup | null>(null);
   const [source, setSource] = useState<ComponentSource | null>(null);
-  const shown = filterComponents(AGENT_COMPONENTS, group, source);
+  const bank = bankComponents(AGENT_COMPONENTS, picks);
+  const shown = filterComponents(bank, group, source);
   const groupCount = (g: ComponentGroup | null) =>
-    filterComponents(AGENT_COMPONENTS, g, source).length;
+    filterComponents(bank, g, source).length;
   const sourceCount = (src: ComponentSource | null) =>
-    filterComponents(AGENT_COMPONENTS, group, src).length;
+    filterComponents(bank, group, src).length;
   const chip = (
     on: boolean,
     label: string,
@@ -521,8 +523,8 @@ export function MotionBank({
         <div className="mhead-t">
           <h2>★ Bank Motion Graphic</h2>
           <span className="mhead-s">
-            {AGENT_COMPONENTS.length} komponen · video hasil render Agent ·
-            arahkan kursor untuk memutar
+            {bank.length} komponen · video hasil render Agent · arahkan kursor
+            untuk memutar
           </span>
         </div>
         <div className="mbar">

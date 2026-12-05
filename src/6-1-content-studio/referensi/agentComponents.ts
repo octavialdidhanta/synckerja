@@ -68,6 +68,21 @@ export function filterComponents(
   );
 }
 
+/**
+ * Components kept for renders but no longer offered in the Bank: "Di belakang orang" is now a toggle in every
+ * hook's Atur. Still shown to a brand whose standard it already is, so they can see it and move off it.
+ */
+export const RETIRED_COMPONENTS = new Set(["behind_person"]);
+
+/** The Bank's components: everything except retired ones the brand does not use as its standard. */
+export function bankComponents(
+  list: AgentComponent[],
+  picks: Partial<Record<string, string | undefined>>,
+): AgentComponent[] {
+  const used = new Set(Object.values(picks));
+  return list.filter((c) => !RETIRED_COMPONENTS.has(c.key) || used.has(c.key));
+}
+
 /** Roles the brand picks one Motion standar for (Bank Motion Graphic → Jadiin standar). */
 export type MotionRole = "hook" | "subtitle";
 export const MOTION_ROLES: Array<{ role: MotionRole; label: string }> = [
