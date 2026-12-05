@@ -1,6 +1,6 @@
 {
   "agent_version": "0.1.47",
-  "generated_at": "2026-12-04T16:06:34.115Z",
+  "generated_at": "2026-12-05T05:18:30.550Z",
   "components": [
     {
       "key": "subtitle",
@@ -857,6 +857,7 @@
           "font": "anton",
           "color": "#FFFFFF",
           "hollow": true,
+          "stroke_width": 0.01,
           "y": 0.58
         },
         "hook": {
@@ -909,6 +910,15 @@
           "prop": "hollow",
           "label": "Baris atas huruf outline",
           "type": "toggle"
+        },
+        {
+          "style": "hook_top",
+          "prop": "stroke_width",
+          "label": "Tebal outline baris atas",
+          "type": "number",
+          "min": 0.004,
+          "max": 0.05,
+          "step": 0.002
         },
         {
           "style": "hook_top",

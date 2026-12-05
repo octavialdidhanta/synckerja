@@ -20,6 +20,52 @@ export interface AgentComponent {
   since: string;
   /** Selfcheck tools (agent_devices.tools keys) the laptop needs for it. Defaults to RENDER_TOOLS. */
   needs?: string[];
+  /** Bank Motion Graphic group (Peran filter); same as the Agent's src/components role. */
+  group: ComponentGroup;
+  /** Where the component comes from (Sumber filter). Defaults to bawaan. */
+  source?: ComponentSource;
+}
+
+export type ComponentGroup =
+  "hook" | "subtitle" | "label" | "teks" | "transisi" | "penutup";
+export const COMPONENT_GROUPS: Array<{ group: ComponentGroup; label: string }> =
+  [
+    { group: "hook", label: "Hook" },
+    { group: "subtitle", label: "Subtitle" },
+    { group: "label", label: "Label" },
+    { group: "teks", label: "Teks" },
+    { group: "transisi", label: "Transisi" },
+    { group: "penutup", label: "Penutup" },
+  ];
+
+/** bawaan = made for Synckerja; the others are libraries wrapped into the Agent, or a brand's own component. */
+export type ComponentSource =
+  "bawaan" | "rendercomp" | "remotion_bits" | "sendiri";
+export const COMPONENT_SOURCES: Array<{
+  source: ComponentSource;
+  label: string;
+}> = [
+  { source: "bawaan", label: "Bawaan" },
+  { source: "rendercomp", label: "RenderComp" },
+  { source: "remotion_bits", label: "Remotion Bits" },
+  { source: "sendiri", label: "Buatan sendiri" },
+];
+
+export function componentSource(c: AgentComponent): ComponentSource {
+  return c.source ?? "bawaan";
+}
+
+/** Components shown for the Peran and Sumber filters (null = semua), in library order. */
+export function filterComponents(
+  list: AgentComponent[],
+  group: ComponentGroup | null,
+  source: ComponentSource | null,
+): AgentComponent[] {
+  return list.filter(
+    (c) =>
+      (!group || c.group === group) &&
+      (!source || componentSource(c) === source),
+  );
 }
 
 /** Roles the brand picks one Motion standar for (Bank Motion Graphic → Jadiin standar). */
@@ -50,6 +96,51 @@ export function parseMotionPicks(body: string | null | undefined): MotionPicks {
   }
 }
 
+/** Bank Motion Graphic → Atur: per component, per sample style, the values a brand tuned (MCP draft applies them). */
+export type StyleTuning = Partial<
+  Record<TunableProp, string | number | boolean>
+>;
+export type TunableProp =
+  | "color"
+  | "stroke"
+  | "stroke_width"
+  | "size"
+  | "font"
+  | "hollow"
+  | "y"
+  | "highlight"
+  | "bg";
+export type MotionSettings = Record<string, Record<string, StyleTuning>>;
+
+/** The tuned settings stored next to the picks in Gaya baku "motion" (settings.<component>.<style>). */
+export function parseMotionSettings(
+  body: string | null | undefined,
+): MotionSettings {
+  if (!body?.trim()) return {};
+  try {
+    const doc = JSON.parse(body) as { settings?: unknown };
+    const s = doc && typeof doc === "object" ? doc.settings : null;
+    return s && typeof s === "object" && !Array.isArray(s)
+      ? (s as MotionSettings)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Gaya baku "motion" body: the picks plus the tuned settings (omitted when empty). */
+export function motionBody(
+  picks: MotionPicks,
+  settings: MotionSettings,
+): string {
+  const clean = Object.fromEntries(
+    Object.entries(settings).filter(([, v]) => v && Object.keys(v).length > 0),
+  );
+  return JSON.stringify(
+    Object.keys(clean).length ? { ...picks, settings: clean } : picks,
+  );
+}
+
 /** Tools every render needs, as the Agent's selfcheck names them (FEATURES["render video"]). */
 export const RENDER_TOOLS = [
   "ffmpeg",
@@ -70,6 +161,7 @@ export interface Laptop {
 export const AGENT_COMPONENTS: AgentComponent[] = [
   {
     key: "subtitle",
+    group: "subtitle",
     label: "Subtitle per frasa",
     desc: "Teks VO berganti per frasa di bawah, tanpa animasi.",
     role: "subtitle",
@@ -77,6 +169,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "subtitle_pop",
+    group: "subtitle",
     label: "Subtitle pop",
     desc: "Tiap frasa subtitle muncul dengan pop kecil.",
     role: "subtitle",
@@ -84,6 +177,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "subtitle_highlight",
+    group: "subtitle",
     label: "Subtitle kata menyala",
     desc: "Kata yang lagi diucapkan berubah warna dan sedikit membesar.",
     role: "subtitle",
@@ -91,6 +185,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "hook_pop_plain",
+    group: "hook",
     label: "Hook pop",
     desc: "Teks hook besar muncul dengan pop.",
     role: "hook",
@@ -98,6 +193,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "hook_pop",
+    group: "hook",
     label: "Hook pop + getar",
     desc: "Teks hook besar muncul pop lalu bergetar kecil.",
     role: "hook",
@@ -105,6 +201,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "hook_condensed_blur",
+    group: "hook",
     label: "Hook condensed + blur",
     desc: "Dua baris Anton: baris atas putih huruf outline, baris utama besar; muncul pop lalu keluar dengan blur.",
     role: "hook",
@@ -112,6 +209,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "judul_ketik",
+    group: "label",
     label: "Judul diketik",
     desc: "Judul muncul huruf per huruf seperti diketik.",
     auto: "teks judul (langkah, poin)",
@@ -119,6 +217,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "menu_label",
+    group: "label",
     label: "Label nama menu",
     desc: "Nama menu diketik di kotak warna, kotak memanjang dari kiri.",
     auto: "label nama menu",
@@ -126,6 +225,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "label_info",
+    group: "label",
     label: "Label info slide",
     desc: "Label info berlatar warna masuk geser dari kiri.",
     auto: "label info (porsi, lama masak, best seller)",
@@ -133,6 +233,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "teks_fade",
+    group: "teks",
     label: "Teks fade / pop",
     desc: "Teks biasa yang muncul memudar atau pop.",
     auto: "teks lain yang diminta muncul memudar atau pop",
@@ -140,6 +241,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "halftone",
+    group: "transisi",
     label: "Transisi halftone",
     desc: "Penutup: gambar jadi titik-titik cetak lalu putih (bisa dengan logo).",
     auto: "video yang diminta pakai penutup halftone",
@@ -147,6 +249,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "wa_button",
+    group: "penutup",
     label: "Tombol WhatsApp",
     desc: "Tombol chat hijau pop lalu berdenyut pelan.",
     auto: "iklan klik-ke-WhatsApp (penutup CTA)",
@@ -154,6 +257,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "lokasi_rise",
+    group: "penutup",
     label: "Label lokasi naik",
     desc: "Label lokasi naik dari bawah sambil muncul.",
     auto: "label lokasi di penutup CTA WhatsApp",
@@ -161,6 +265,7 @@ export const AGENT_COMPONENTS: AgentComponent[] = [
   },
   {
     key: "behind_person",
+    group: "hook",
     label: "Hook di belakang orang",
     desc: "Teks hook besar di belakang orang: kepala/badan menutupi sebagian huruf. Shot tanpa orang: teksnya di depan.",
     role: "hook",

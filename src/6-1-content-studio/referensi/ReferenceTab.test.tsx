@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildLocations, buildMenus } from "../library/libraryData";
@@ -162,6 +163,21 @@ vi.mock("../shots/useShotSave", () => ({
     },
   }),
 }));
+vi.mock("./ComponentTuner", () => ({
+  default: (p: {
+    component: { label: string };
+    onSave: (t: unknown) => void;
+  }) => (
+    <div role="dialog" aria-label={`Atur ${p.component.label}`}>
+      <button
+        type="button"
+        onClick={() => p.onSave({ hook: { color: "#FF5500" } })}
+      >
+        Simpan tes
+      </button>
+    </div>
+  ),
+}));
 vi.mock("./useStyleData", () => ({
   STYLE_BOXES: [
     { key: "vo", label: "Gaya VO / naskah" },
@@ -241,6 +257,21 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.endsWith("/agent-previews/manifest.json"))
+        return new Response(
+          JSON.stringify({
+            components: [
+              {
+                key: "hook_pop",
+                seconds: 2.5,
+                styles: { hook: { size: 16 } },
+                texts: [],
+                settings: [],
+              },
+            ],
+          }),
+          { status: 200 },
+        );
       if (url.endsWith("/health"))
         return new Response(JSON.stringify({ ok: true }), { status: 200 });
       if (url.includes("/referensi/list"))
@@ -481,6 +512,48 @@ describe("ReferenceTab", () => {
     expect(
       screen.getAllByText(/Standar Subtitle: Subtitle pop/).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("Bank Motion Graphic: Peran and Sumber chips filter the cards", () => {
+    renderTab();
+    fireEvent.click(screen.getByText("★ Bank Motion Graphic"));
+    const peran = screen.getByRole("group", { name: "Filter peran" });
+    const sumber = screen.getByLabelText("Filter sumber");
+    fireEvent.click(within(peran).getByRole("button", { name: /^Penutup/ }));
+    expect(screen.getByText("Tombol WhatsApp")).toBeTruthy();
+    expect(screen.queryByText("Hook pop")).toBeNull();
+    expect(
+      screen.queryByText(/Dari referensi, belum ada komponennya/),
+    ).toBeNull();
+    fireEvent.change(sumber, { target: { value: "rendercomp" } });
+    expect(
+      screen.getByText(/Belum ada komponen Penutup dari RenderComp/),
+    ).toBeTruthy();
+    fireEvent.click(within(peran).getByRole("button", { name: /^Semua/ }));
+    fireEvent.change(sumber, { target: { value: "" } });
+    expect(screen.getByText("Hook pop")).toBeTruthy();
+    expect(
+      screen.getByText(/Dari referensi, belum ada komponennya/),
+    ).toBeTruthy();
+  });
+
+  it("Bank Motion Graphic: Atur saves the tuning with the pick", async () => {
+    renderTab();
+    fireEvent.click(screen.getByText("★ Bank Motion Graphic"));
+    fireEvent.click(screen.getByLabelText("Atur Hook pop + getar"));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Atur Hook pop + getar",
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByText("Simpan tes"));
+    });
+    expect(styleSaves).toEqual([
+      {
+        key: "motion",
+        body: '{"hook":"hook_pop","settings":{"hook_pop":{"hook":{"color":"#FF5500"}}}}',
+      },
+    ]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("shows a box's older versions and restores one into the editor before saving", async () => {

@@ -1,18 +1,42 @@
 /** One reference (video left, analysis right) and the motion graphic bank, ported from katalog.html refDetail() / mgBank(). */
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   AGENT_COMPONENTS,
   agentComponent,
   componentFor,
   componentPreview,
   componentStatus,
+  COMPONENT_GROUPS,
+  COMPONENT_SOURCES,
+  componentSource,
+  filterComponents,
   type AgentComponent,
+  type ComponentGroup,
+  type ComponentSource,
   type Laptop,
   type MotionPicks,
+  type MotionSettings,
+  type StyleTuning,
   type MotionStatus,
   MOTION_ROLES,
 } from "./agentComponents";
 import { MotionStatusBadge } from "./ReferenceCards";
+import type { ManifestComponent } from "./tuning";
+
+const ComponentTuner = lazy(() => import("./ComponentTuner"));
+
+/** The Agent preview manifest (styles, texts, settings per component), fetched once when Atur opens. */
+let manifestLoad: Promise<ManifestComponent[]> | null = null;
+function loadManifest(): Promise<ManifestComponent[]> {
+  manifestLoad ??= fetch("/agent-previews/manifest.json")
+    .then((r) => (r.ok ? r.json() : { components: [] }))
+    .then((m: { components?: ManifestComponent[] }) => m.components ?? [])
+    .catch(() => {
+      manifestLoad = null;
+      return [];
+    });
+  return manifestLoad;
+}
 import {
   fmtT,
   type RefBeat,
@@ -373,6 +397,8 @@ export function MotionBank({
   picks,
   saving,
   onStandard,
+  settings = {},
+  onTune,
   card,
 }: {
   laptops: Laptop[];
@@ -380,6 +406,13 @@ export function MotionBank({
   picks: MotionPicks;
   saving: boolean;
   onStandard: (c: AgentComponent) => void;
+  /** Tuned values per component (Gaya baku motion.settings). */
+  settings?: MotionSettings;
+  /** Save the tuning of a component and make it the standard of its role. */
+  onTune?: (
+    c: AgentComponent,
+    tuning: Record<string, StyleTuning>,
+  ) => Promise<boolean>;
   card: (r: Reference, x: RefMotion) => React.ReactNode;
 }) {
   const usedBy = new Map<string, number>();
@@ -389,6 +422,22 @@ export function MotionBank({
     if (key && agentComponent(key)) usedBy.set(key, (usedBy.get(key) ?? 0) + 1);
     else backlog.push(o);
   }
+  const [tune, setTune] = useState<{
+    c: AgentComponent;
+    entry: ManifestComponent;
+  } | null>(null);
+  const [tuneErr, setTuneErr] = useState<string | null>(null);
+  const openTune = async (c: AgentComponent) => {
+    setTuneErr(null);
+    const entry = (await loadManifest()).find(
+      (e) => e.key === c.key && Array.isArray(e.settings),
+    );
+    if (entry) setTune({ c, entry });
+    else
+      setTuneErr(
+        `Setelan ${c.label} belum bisa dimuat. Coba muat ulang halaman.`,
+      );
+  };
   const cardOf = (c: AgentComponent) => (
     <ComponentCard
       key={c.key}
@@ -398,57 +447,144 @@ export function MotionBank({
       isStandard={Boolean(c.role && picks[c.role] === c.key)}
       saving={saving}
       onStandard={() => onStandard(c)}
+      onTune={c.role && onTune ? () => void openTune(c) : undefined}
+      tuned={Boolean(settings[c.key] && Object.keys(settings[c.key]!).length)}
     />
   );
-  const section = (title: string, hint: string, list: AgentComponent[]) => (
-    <section className="mlib-sec">
-      <div className="mlib-h">
-        <span className="gt">{title}</span>
-        <span className="hint2 inl">{hint}</span>
-      </div>
-      <div className="mlib">{list.map(cardOf)}</div>
-    </section>
+  const [group, setGroup] = useState<ComponentGroup | null>(null);
+  const [source, setSource] = useState<ComponentSource | null>(null);
+  const shown = filterComponents(AGENT_COMPONENTS, group, source);
+  const groupCount = (g: ComponentGroup | null) =>
+    filterComponents(AGENT_COMPONENTS, g, source).length;
+  const sourceCount = (src: ComponentSource | null) =>
+    filterComponents(AGENT_COMPONENTS, group, src).length;
+  const chip = (
+    on: boolean,
+    label: string,
+    count: number,
+    pick: () => void,
+  ) => (
+    <button
+      key={label}
+      type="button"
+      className={"chip" + (on ? " on" : "")}
+      aria-pressed={on}
+      onClick={pick}
+    >
+      {label}
+      <span className="n">{count}</span>
+    </button>
   );
+  const sections = COMPONENT_GROUPS.filter((g) => !group || g.group === group)
+    .map((g) => ({ ...g, list: shown.filter((c) => c.group === g.group) }))
+    .filter((g) => g.list.length > 0);
+  const sourceLabel = COMPONENT_SOURCES.find((x) => x.source === source)?.label;
+  const groupLabel = COMPONENT_GROUPS.find((x) => x.group === group)?.label;
   return (
     <>
-      <h2>★ Bank Motion Graphic</h2>
-      <div className="sub">
-        Komponen yang beneran bisa dirender Synckerja Agent; videonya hasil
-        render Agent sendiri. Arahkan kursor atau ketuk kartu untuk memutar.
-        Pilih satu <b>standar</b> untuk Hook dan Subtitle, draft video
-        berikutnya otomatis pakai itu.
-      </div>
-      {MOTION_ROLES.map(({ role, label }) => (
-        <div key={role}>
-          {section(
-            label,
-            "pilih satu standar",
-            AGENT_COMPONENTS.filter((c) => c.role === role),
-          )}
-        </div>
-      ))}
-      {section(
-        "Otomatis",
-        "dipakai sesuai elemennya",
-        AGENT_COMPONENTS.filter((c) => !c.role),
-      )}
-      <section className="mlib-sec">
-        <div className="mlib-h">
-          <span className="gt">
-            Dari referensi, belum ada komponennya ({backlog.length})
-          </span>
-          <span className="hint2 inl">
-            Jadiin standar = bikin task &quot;Bikin komponen&quot;.
+      <div className="mhead">
+        <div className="mhead-t">
+          <h2>★ Bank Motion Graphic</h2>
+          <span className="mhead-s">
+            {AGENT_COMPONENTS.length} komponen · video hasil render Agent ·
+            arahkan kursor untuk memutar
           </span>
         </div>
-        {backlog.length ? (
-          backlog.map((o) => card(o.r, o.x))
-        ) : (
-          <div className="hint2">
-            Semua motion referensi sudah ada komponennya.
+        <div className="mbar">
+          <div className="seg mseg" role="group" aria-label="Filter peran">
+            {chip(group === null, "Semua", groupCount(null), () =>
+              setGroup(null),
+            )}
+            {COMPONENT_GROUPS.map((g) =>
+              chip(group === g.group, g.label, groupCount(g.group), () =>
+                setGroup(g.group),
+              ),
+            )}
           </div>
-        )}
-      </section>
+          <label className="msrc">
+            <span>Sumber</span>
+            <select
+              aria-label="Filter sumber"
+              value={source ?? ""}
+              onChange={(e) =>
+                setSource((e.target.value || null) as ComponentSource | null)
+              }
+            >
+              <option value="">Semua ({sourceCount(null)})</option>
+              {COMPONENT_SOURCES.map((x) => (
+                <option key={x.source} value={x.source}>
+                  {x.label} ({sourceCount(x.source)})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+      {tuneErr ? <div className="hint2">{tuneErr}</div> : null}
+      {tune && onTune ? (
+        <Suspense fallback={<div className="mtune-backdrop" />}>
+          <ComponentTuner
+            component={tune.c}
+            entry={tune.entry}
+            tuning={settings[tune.c.key]}
+            isStandard={Boolean(
+              tune.c.role && picks[tune.c.role] === tune.c.key,
+            )}
+            saving={saving}
+            onClose={() => setTune(null)}
+            onSave={(t) =>
+              void onTune(tune.c, t).then((ok) => {
+                if (ok) setTune(null);
+              })
+            }
+          />
+        </Suspense>
+      ) : null}
+      {sections.length ? (
+        sections.map((g) => {
+          const pickable = MOTION_ROLES.some((r) => r.role === g.group);
+          return (
+            <section className="mlib-sec" key={g.group}>
+              <div className="mlib-h">
+                <span className="gt">{g.label}</span>
+                <span className="hint2 inl">
+                  {pickable
+                    ? "pilih satu standar"
+                    : "dipakai otomatis sesuai elemennya"}
+                </span>
+              </div>
+              <div className="mlib">{g.list.map(cardOf)}</div>
+            </section>
+          );
+        })
+      ) : (
+        <div className="mlib-empty">
+          Belum ada komponen{groupLabel ? ` ${groupLabel}` : ""}
+          {sourceLabel ? ` dari ${sourceLabel}` : ""}.{" "}
+          {source && source !== "bawaan"
+            ? "Komponen dari pustaka ini muncul di sini setelah dipasang ke Agent."
+            : null}
+        </div>
+      )}
+      {group === null && source === null ? (
+        <section className="mlib-sec">
+          <div className="mlib-h">
+            <span className="gt">
+              Dari referensi, belum ada komponennya ({backlog.length})
+            </span>
+            <span className="hint2 inl">
+              Jadiin standar = bikin task &quot;Bikin komponen&quot;.
+            </span>
+          </div>
+          {backlog.length ? (
+            backlog.map((o) => card(o.r, o.x))
+          ) : (
+            <div className="hint2">
+              Semua motion referensi sudah ada komponennya.
+            </div>
+          )}
+        </section>
+      ) : null}
     </>
   );
 }
@@ -460,6 +596,8 @@ function ComponentCard({
   isStandard,
   saving,
   onStandard,
+  onTune,
+  tuned,
 }: {
   component: AgentComponent;
   status: MotionStatus;
@@ -467,14 +605,17 @@ function ComponentCard({
   isStandard: boolean;
   saving: boolean;
   onStandard: () => void;
+  onTune?: () => void;
+  tuned?: boolean;
 }) {
   const pv = componentPreview(c.key);
   const role = MOTION_ROLES.find((x) => x.role === c.role);
   const play = (e: React.SyntheticEvent<HTMLVideoElement>) =>
     void e.currentTarget.play().catch(() => undefined);
   const stop = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    // load() rewinds and shows the poster again; frame 0 is often still empty (the text pops in after 0.1 s).
     e.currentTarget.pause();
-    e.currentTarget.currentTime = 0;
+    e.currentTarget.load();
   };
   return (
     <div className={"mcard" + (isStandard ? " std" : "")}>
@@ -499,6 +640,14 @@ function ComponentCard({
         <div className="mcard-title" title={c.label}>
           {c.label}
         </div>
+        {componentSource(c) !== "bawaan" ? (
+          <span className="mcard-src">
+            {
+              COMPONENT_SOURCES.find((x) => x.source === componentSource(c))
+                ?.label
+            }
+          </span>
+        ) : null}
         {isStandard && role ? (
           <span className="st ok">✓ Standar {role.label}</span>
         ) : null}
@@ -516,6 +665,16 @@ function ComponentCard({
               aria-label={`Jadikan ${c.label} standar ${role.label}`}
             >
               Jadikan standar
+            </button>
+          ) : null}
+          {onTune ? (
+            <button
+              type="button"
+              className="mini"
+              onClick={onTune}
+              aria-label={`Atur ${c.label}`}
+            >
+              {tuned ? "Atur ✎" : "Atur"}
             </button>
           ) : null}
           {!role ? (

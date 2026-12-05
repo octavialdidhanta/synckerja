@@ -1,0 +1,122 @@
+/** Bank Motion Graphic → Atur: the sample of a component (public/agent-previews/manifest.json) and the tuning maths. */
+import type { TextItem, TextStyle } from "./agentReel/AgentReel";
+import type { StyleTuning, TunableProp } from "./agentComponents";
+
+export interface ManifestSetting {
+  style: string;
+  prop: TunableProp;
+  label: string;
+  type: "color" | "number" | "font" | "toggle";
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
+export interface ManifestComponent {
+  key: string;
+  seconds: number;
+  styles: Record<string, TextStyle>;
+  texts: TextItem[];
+  settings: ManifestSetting[];
+}
+
+/**
+ * Hook condensed + blur keeps its main line right under the top line, the same rule the MCP draft uses
+ * (condensedHook.ts: 0.22 of y per 68 size units, from the 22/46 sample at y 0.58/0.36).
+ */
+export function stackCondensed(
+  styles: Record<string, TextStyle>,
+): Record<string, TextStyle> {
+  const top = styles.hook_top;
+  const main = styles.hook;
+  if (!top || !main) return styles;
+  const y = +((top.y ?? 0.58) - ((top.size + main.size) * 0.22) / 68).toFixed(
+    3,
+  );
+  return { ...styles, hook: { ...main, y } };
+}
+
+/** The sample styles with the brand's saved tuning on top. */
+export function tunedStyles(
+  entry: ManifestComponent,
+  tuning: Record<string, StyleTuning> | undefined,
+): Record<string, TextStyle> {
+  const out: Record<string, TextStyle> = {};
+  for (const [name, st] of Object.entries(entry.styles))
+    out[name] = { ...st, ...(tuning?.[name] as Partial<TextStyle>) };
+  return entry.key === "hook_condensed_blur" ? stackCondensed(out) : out;
+}
+
+/** Only the tuned properties that differ from the sample, per style (what gets saved). */
+export function tuningDiff(
+  entry: ManifestComponent,
+  styles: Record<string, TextStyle>,
+): Record<string, StyleTuning> {
+  const out: Record<string, StyleTuning> = {};
+  for (const s of entry.settings) {
+    const now = styles[s.style]?.[s.prop as keyof TextStyle];
+    const was = entry.styles[s.style]?.[s.prop as keyof TextStyle];
+    if (now !== undefined && now !== was)
+      (out[s.style] ??= {})[s.prop] = now as string | number | boolean;
+  }
+  return out;
+}
+
+/** Anton advance widths in em, ASCII 32..126 (same table as services/mcp condensedHook.ts). */
+const ANTON_ASCII_EM = [
+  0.234, 0.229, 0.429, 0.546, 0.462, 1.057, 0.52, 0.214, 0.291, 0.291, 0.452,
+  0.355, 0.236, 0.311, 0.229, 0.405, 0.494, 0.331, 0.494, 0.494, 0.494, 0.494,
+  0.494, 0.494, 0.494, 0.494, 0.242, 0.245, 0.321, 0.311, 0.321, 0.492, 0.864,
+  0.485, 0.479, 0.474, 0.493, 0.412, 0.399, 0.485, 0.499, 0.227, 0.466, 0.472,
+  0.397, 0.746, 0.498, 0.486, 0.472, 0.494, 0.477, 0.461, 0.396, 0.474, 0.469,
+  0.712, 0.484, 0.446, 0.41, 0.318, 0.405, 0.318, 0.474, 0.365, 0.317, 0.483,
+  0.501, 0.491, 0.498, 0.488, 0.28, 0.504, 0.505, 0.243, 0.263, 0.491, 0.248,
+  0.758, 0.499, 0.497, 0.501, 0.498, 0.347, 0.475, 0.305, 0.499, 0.461, 0.696,
+  0.459, 0.461, 0.386, 0.34, 0.216, 0.34, 0.493,
+];
+
+function antonWidthEm(text: string): number {
+  let em = 0;
+  for (const ch of text) {
+    const c = ch.codePointAt(0) ?? 0;
+    em += c >= 32 && c <= 126 ? ANTON_ASCII_EM[c - 32]! : 0.75;
+  }
+  return em;
+}
+
+/** Biggest size up to cap that keeps one line inside 0.88 of the frame (MCP fitAntonSize). */
+export function fitAntonSize(line: string, cap: number): number {
+  const em = antonWidthEm(line);
+  if (em <= 0) return cap;
+  return Math.max(
+    6,
+    Math.min(cap, Math.floor((0.88 * 1080 * 0.94) / (em * 6.5))),
+  );
+}
+
+/**
+ * What the render draws for Hook condensed + blur with these words: the sliders are maximum sizes, long lines shrink
+ * to one line, the top line stays at most 60% of the main one unless its size was set, the main line stacks under it.
+ * Same rules as services/mcp applyCondensedHook; tuning.test.ts compares the two.
+ */
+export function layoutCondensed(
+  styles: Record<string, TextStyle>,
+  topText: string,
+  mainText: string,
+  topSizeSet: boolean,
+): Record<string, TextStyle> {
+  const top = styles.hook_top;
+  const main = styles.hook;
+  if (!top || !main) return styles;
+  const mainSize = fitAntonSize(mainText, main.size);
+  const topCap = topSizeSet
+    ? top.size
+    : Math.min(top.size, Math.max(6, Math.round(mainSize * 0.6)));
+  const topSize = fitAntonSize(topText, topCap);
+  const y = +((top.y ?? 0.58) - ((topSize + mainSize) * 0.22) / 68).toFixed(3);
+  return {
+    ...styles,
+    hook_top: { ...top, size: topSize },
+    hook: { ...main, size: mainSize, y },
+  };
+}
