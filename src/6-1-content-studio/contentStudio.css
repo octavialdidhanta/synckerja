@@ -591,10 +591,9 @@
 }
 
 /* Bank Motion Graphic: dense grid of component cards (9:16 preview, plays on hover) */
-.ck .ref .mlib-sec{margin-top:16px}
 .ck .ref .mlib-h{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
 .ck .ref .mlib-h .gt{margin:0}
-.ck .ref .mlib{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.ck .ref .mlib{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,calc(50% - 6px)),1fr));gap:12px}
 .ck .ref .mcard{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);font-size:12.5px;line-height:1.4}
 .ck .ref .mcard.std{border-color:hsl(142 60% 40%);box-shadow:0 0 0 1px hsl(142 60% 40%)}
 .ck .ref .mcard-media{position:relative;background:var(--media)}
@@ -607,12 +606,19 @@
 .ck .ref .mcard-used{margin-left:auto;flex:none;overflow:visible}
 .ck .ref .mcard-foot .hint2{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ck .ref .mcard-foot .mini{flex:none}
-.ck .ref .mfilter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
-.ck .ref .mfilter .lbl{font-size:12px;color:var(--mut);min-width:52px}
-.ck .ref .mchip{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:1;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--tx);cursor:pointer}
-.ck .ref .mchip:hover{background:var(--hover)}
-.ck .ref .mchip.on{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
-.ck .ref .mchip .n{font-size:11px;color:var(--mut)}
-.ck .ref .mchip.on .n{color:inherit;opacity:.8}
 .ck .ref .mlib-empty{margin-top:16px;padding:22px;border:1px dashed var(--line);border-radius:10px;color:var(--mut);text-align:center;font-size:13px}
 .ck .ref .mcard-src{align-self:flex-start;font-size:10.5px;padding:1px 7px;border-radius:999px;background:var(--chip);color:var(--mut)}
+.ck .ref .mhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ck .ref .mhead-t{display:flex;align-items:baseline;gap:10px;min-width:0;flex-wrap:wrap}
+.ck .ref .mhead-t h2{margin:0;font-size:17px}
+.ck .ref .mhead-s{font-size:12px;color:var(--mut)}
+.ck .ref .mbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ck .ref .mseg{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.ck .ref .mseg .chip{flex:none}
+.ck .ref .mseg .chip{padding:5px 10px;font-size:12.5px;display:inline-flex;align-items:center;gap:5px}
+.ck .ref .mseg .chip+.chip{border-left:1px solid var(--line)}
+.ck .ref .mseg .chip .n{font-size:11px;color:var(--mut)}
+.ck .ref .mseg .chip.on .n{color:inherit;opacity:.85}
+.ck .ref .msrc{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+.ck .ref .msrc select{background:var(--input-bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12.5px}
+.ck .ref .mlib-sec{margin-top:14px}

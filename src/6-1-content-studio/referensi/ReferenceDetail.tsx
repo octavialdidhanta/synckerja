@@ -422,7 +422,7 @@ export function MotionBank({
     <button
       key={label}
       type="button"
-      className={"mchip" + (on ? " on" : "")}
+      className={"chip" + (on ? " on" : "")}
       aria-pressed={on}
       onClick={pick}
     >
@@ -437,32 +437,43 @@ export function MotionBank({
   const groupLabel = COMPONENT_GROUPS.find((x) => x.group === group)?.label;
   return (
     <>
-      <h2>★ Bank Motion Graphic</h2>
-      <div className="sub">
-        Komponen yang beneran bisa dirender Synckerja Agent; videonya hasil
-        render Agent sendiri. Arahkan kursor atau ketuk kartu untuk memutar.
-        Pilih satu <b>standar</b> untuk Hook dan Subtitle, draft video
-        berikutnya otomatis pakai itu.
-      </div>
-      <div className="mfilter" role="group" aria-label="Filter peran">
-        <span className="lbl">Peran</span>
-        {chip(group === null, "Semua", groupCount(null), () => setGroup(null))}
-        {COMPONENT_GROUPS.map((g) =>
-          chip(group === g.group, g.label, groupCount(g.group), () =>
-            setGroup(g.group),
-          ),
-        )}
-      </div>
-      <div className="mfilter" role="group" aria-label="Filter sumber">
-        <span className="lbl">Sumber</span>
-        {chip(source === null, "Semua", sourceCount(null), () =>
-          setSource(null),
-        )}
-        {COMPONENT_SOURCES.map((x) =>
-          chip(source === x.source, x.label, sourceCount(x.source), () =>
-            setSource(x.source),
-          ),
-        )}
+      <div className="mhead">
+        <div className="mhead-t">
+          <h2>★ Bank Motion Graphic</h2>
+          <span className="mhead-s">
+            {AGENT_COMPONENTS.length} komponen · video hasil render Agent ·
+            arahkan kursor untuk memutar
+          </span>
+        </div>
+        <div className="mbar">
+          <div className="seg mseg" role="group" aria-label="Filter peran">
+            {chip(group === null, "Semua", groupCount(null), () =>
+              setGroup(null),
+            )}
+            {COMPONENT_GROUPS.map((g) =>
+              chip(group === g.group, g.label, groupCount(g.group), () =>
+                setGroup(g.group),
+              ),
+            )}
+          </div>
+          <label className="msrc">
+            <span>Sumber</span>
+            <select
+              aria-label="Filter sumber"
+              value={source ?? ""}
+              onChange={(e) =>
+                setSource((e.target.value || null) as ComponentSource | null)
+              }
+            >
+              <option value="">Semua ({sourceCount(null)})</option>
+              {COMPONENT_SOURCES.map((x) => (
+                <option key={x.source} value={x.source}>
+                  {x.label} ({sourceCount(x.source)})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
       {sections.length ? (
         sections.map((g) => {
