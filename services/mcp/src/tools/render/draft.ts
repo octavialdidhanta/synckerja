@@ -413,7 +413,7 @@ export function buildDraftSpec(
   }
   if (texts.some((t) => t.behind_person)) {
     warnings.push(
-      "Teks di belakang orang butuh Agent 0.1.47+ (model SAM2+RVM diunduh otomatis); beberapa momen dalam satu video butuh 0.1.51+. Shot tanpa orang: teksnya digambar di depan. Motion standar cuma menaruh hook pembuka di belakang orang; momen lain: behind_person:true di teks itu.",
+      "Teks di belakang orang butuh Agent 0.1.47+ (model SAM2+RVM diunduh otomatis); beberapa momen dalam satu video butuh 0.1.53+. Shot tanpa orang: teksnya digambar di depan. Motion standar cuma menaruh hook pembuka di belakang orang; momen lain: behind_person:true di teks itu.",
     );
     const behindSeconds = texts.filter((t) => t.behind_person).reduce((sum, t) => sum + Math.max(0, t.end - t.start), 0);
     if (behindSeconds > BEHIND_MAX_SECONDS) {
@@ -567,8 +567,8 @@ function toFront(spec: RenderSpecV1, t: RenderSpecV1["texts"][number]) {
 
 /**
  * What the organization's laptop can do with text behind a person. Models not ready (or an Agent before 0.1.47):
- * every such text goes in front, the render still runs (an Agent before 0.1.51 fails the job otherwise). Before
- * 0.1.51 the Agent mattes one range from the first to the last such text, so only the first window is kept.
+ * every such text goes in front, the render still runs (an Agent before 0.1.53 fails the job otherwise). Before
+ * 0.1.53 the Agent mattes one range from the first to the last such text, so only the first window is kept.
  * No laptop known: left as is (the Agent decides when it takes the job). Returns warnings.
  */
 export function limitBehindToAgent(spec: RenderSpecV1, agent: AgentMatting | null): string[] {
@@ -581,11 +581,11 @@ export function limitBehindToAgent(spec: RenderSpecV1, agent: AgentMatting | nul
     ];
   }
   const windows = behindWindows(spec.texts);
-  if (windows.length > 1 && !versionAtLeast(agent.agent_version, "0.1.51")) {
+  if (windows.length > 1 && !versionAtLeast(agent.agent_version, "0.1.53")) {
     const first = windows[0]!;
     for (const t of behind) if (t.start - 0.25 > first.end) toFront(spec, t);
     return [
-      `Teks di belakang orang di ${windows.length} momen terpisah butuh Agent 0.1.51+ (laptop masih v${agent.agent_version}); cuma momen pertama (${first.start.toFixed(1)}–${first.end.toFixed(1)} dtk) yang di belakang orang, sisanya di depan. Update Agent supaya semua momen jalan.`,
+      `Teks di belakang orang di ${windows.length} momen terpisah butuh Agent 0.1.53+ (laptop masih v${agent.agent_version}); cuma momen pertama (${first.start.toFixed(1)}–${first.end.toFixed(1)} dtk) yang di belakang orang, sisanya di depan. Update Agent supaya semua momen jalan.`,
     ];
   }
   return [];

@@ -1,7 +1,7 @@
 /* eslint-disable */
 // @ts-nocheck
 /**
- * COPY of synckerja-agent remotion/AgentReel.tsx (@ 2b902fa), the exact component the Agent renders with, so
+ * COPY of synckerja-agent remotion/AgentReel.tsx (@ 2eadd91), the exact component the Agent renders with, so
  * Bank Motion Graphic → Atur previews the same pixels. Do not edit here: change it in the Agent, then copy it again
  * (scripts/sync-agent-reel.sh). agentReel.test.ts guards the copy against edits.
  */
@@ -88,7 +88,7 @@ export interface AgentReelProps {
   foreground?: string | null;
   /** Frame of the final video where the foreground WebM starts (it only covers the behind-person window). */
   foregroundFrom?: number;
-  /** One person WebM per behind-person window (Agent 0.1.51+); used instead of foreground when given. */
+  /** One person WebM per behind-person window (Agent 0.1.53+); used instead of foreground when given. */
   foregrounds?: Array<{ file: string; from: number; frames?: number }>;
   outro?: OutroItem | null;
   [key: string]: unknown;

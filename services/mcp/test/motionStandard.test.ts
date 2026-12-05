@@ -146,13 +146,13 @@ describe("text behind a person vs the organization's laptop", () => {
     expect(w.join("\n")).toMatch(/belum siap memisahkan orang/);
   });
 
-  it("an Agent before 0.1.51 keeps only the first moment; 0.1.51 keeps both; no laptop known leaves it", async () => {
+  it("an Agent before 0.1.53 keeps only the first moment; 0.1.53 keeps both; no laptop known leaves it", async () => {
     const { limitBehindToAgent } = await import("../src/tools/render/draft");
     const old = spec();
-    expect(limitBehindToAgent(old, { agent_version: "0.1.50", models_ready: true }).join("\n")).toMatch(/butuh Agent 0.1.51/);
+    expect(limitBehindToAgent(old, { agent_version: "0.1.50", models_ready: true }).join("\n")).toMatch(/butuh Agent 0.1.53/);
     expect(old.texts.filter((t) => t.behind_person).map((t) => t.start)).toEqual([0]);
     const now = spec();
-    expect(limitBehindToAgent(now, { agent_version: "0.1.51", models_ready: true })).toEqual([]);
+    expect(limitBehindToAgent(now, { agent_version: "0.1.53", models_ready: true })).toEqual([]);
     expect(now.texts.filter((t) => t.behind_person).map((t) => t.start)).toEqual([0, 20]);
     const none = spec();
     expect(limitBehindToAgent(none, null)).toEqual([]);
