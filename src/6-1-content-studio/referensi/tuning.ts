@@ -154,3 +154,29 @@ export function layoutCondensed<S extends TextStyle>(
     hook: { ...main, size: mainSize, y },
   };
 }
+
+/**
+ * What a render draws for this component with the brand's styles and saved Atur tuning, on the sample words:
+ * the styles and texts for the Bank card and for Atur's starting point.
+ */
+export function savedPreview(
+  entry: ManifestComponent,
+  tuning: Record<string, StyleTuning> | undefined,
+  brand?: Record<string, TextStyle> | null,
+): { styles: Record<string, TunedStyle>; texts: TextItem[] } {
+  const styles = tunedStyles(entry, tuning, brand);
+  const texts = tunedTexts(entry, styles);
+  if (entry.key === "hook_condensed_blur" && texts.length === 2) {
+    const base = tunedStyles(entry, undefined, brand);
+    return {
+      styles: layoutCondensed(
+        styles,
+        texts[0]!.text,
+        texts[1]!.text,
+        styles.hook_top?.size !== base.hook_top?.size,
+      ),
+      texts,
+    };
+  }
+  return { styles, texts };
+}

@@ -22,9 +22,11 @@ import {
 } from "./agentComponents";
 import { brandComponentStyles } from "../../../services/mcp/src/tools/render/gayaStyles";
 import { MotionStatusBadge } from "./ReferenceCards";
-import type { ManifestComponent } from "./tuning";
+import type { TextItem, TextStyle } from "./agentReel/AgentReel";
+import { savedPreview, type ManifestComponent } from "./tuning";
 
 const ComponentTuner = lazy(() => import("./ComponentTuner"));
+const LivePreview = lazy(() => import("./LivePreview"));
 
 /** The Agent preview manifest (styles, texts, settings per component), fetched once when Atur opens. */
 let manifestLoad: Promise<ManifestComponent[]> | null = null;
@@ -430,6 +432,15 @@ export function MotionBank({
   const mattingReady = Boolean(
     behindComp && componentStatus(behindComp, laptops).state === "bisa",
   );
+  // The brand's own version on the cards: manifest samples + Gaya baku + saved Atur (loaded once).
+  const [entries, setEntries] = useState<ManifestComponent[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void loadManifest().then((list) => alive && setEntries(list));
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [tune, setTune] = useState<{
     c: AgentComponent;
     entry: ManifestComponent;
@@ -446,6 +457,17 @@ export function MotionBank({
         `Setelan ${c.label} belum bisa dimuat. Coba muat ulang halaman.`,
       );
   };
+  const livePreview = (c: AgentComponent) => {
+    const entry = entries.find(
+      (e) => e.key === c.key && Array.isArray(e.settings),
+    );
+    const brand = brandComponentStyles(gaya ?? {}, c.key);
+    if (!entry || !brand) return null;
+    return {
+      seconds: entry.seconds,
+      ...savedPreview(entry, settings[c.key], brand),
+    };
+  };
   const cardOf = (c: AgentComponent) => (
     <ComponentCard
       key={c.key}
@@ -461,6 +483,7 @@ export function MotionBank({
           : undefined
       }
       tuned={Boolean(settings[c.key] && Object.keys(settings[c.key]!).length)}
+      live={livePreview(c)}
     />
   );
   const [group, setGroup] = useState<ComponentGroup | null>(null);
@@ -612,6 +635,7 @@ function ComponentCard({
   onStandard,
   onTune,
   tuned,
+  live,
 }: {
   component: AgentComponent;
   status: MotionStatus;
@@ -621,6 +645,12 @@ function ComponentCard({
   onStandard: () => void;
   onTune?: () => void;
   tuned?: boolean;
+  /** The brand's own version (Gaya baku + saved Atur), drawn live instead of the Agent's sample video. */
+  live?: {
+    seconds: number;
+    styles: Record<string, TextStyle>;
+    texts: TextItem[];
+  } | null;
 }) {
   const pv = componentPreview(c.key);
   const role = MOTION_ROLES.find((x) => x.role === c.role);
@@ -634,21 +664,34 @@ function ComponentCard({
   return (
     <div className={"mcard" + (isStandard ? " std" : "")}>
       <div className="mcard-media">
-        <video
-          src={pv.video}
-          poster={pv.poster}
-          muted
-          loop
-          playsInline
-          preload="none"
-          onMouseEnter={play}
-          onMouseLeave={stop}
-          onFocus={play}
-          onBlur={stop}
-          onClick={(e) => (e.currentTarget.paused ? play(e) : stop(e))}
-          tabIndex={0}
-          aria-label={`Putar contoh ${c.label}`}
-        />
+        {live ? (
+          <Suspense
+            fallback={<img className="mcard-poster" src={pv.poster} alt="" />}
+          >
+            <LivePreview
+              label={c.label}
+              seconds={live.seconds}
+              styles={live.styles}
+              texts={live.texts}
+            />
+          </Suspense>
+        ) : (
+          <video
+            src={pv.video}
+            poster={pv.poster}
+            muted
+            loop
+            playsInline
+            preload="none"
+            onMouseEnter={play}
+            onMouseLeave={stop}
+            onFocus={play}
+            onBlur={stop}
+            onClick={(e) => (e.currentTarget.paused ? play(e) : stop(e))}
+            tabIndex={0}
+            aria-label={`Putar contoh ${c.label}`}
+          />
+        )}
       </div>
       <div className="mcard-body">
         <div className="mcard-title" title={c.label}>
