@@ -624,20 +624,29 @@
 .ck .ref .mlib-sec{margin-top:14px}
 /* Bank Motion Graphic → Atur */
 .ck .mtune-backdrop{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
-.ck .mtune{display:grid;grid-template-columns:minmax(220px,300px) minmax(260px,340px);gap:16px;max-height:calc(100vh - 32px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px}
-.ck .mtune-player{border-radius:8px;overflow:hidden;background:#000;align-self:start}
-.ck .mtune-side{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ck .mtune{display:grid;grid-template-columns:minmax(200px,260px) minmax(260px,320px);gap:16px;max-height:calc(100vh - 32px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:12.5px}
+.ck .mtune-player{border-radius:8px;overflow:hidden;background:#000;align-self:start;position:sticky;top:0}
+.ck .mtune-side{display:flex;flex-direction:column;gap:10px;min-width:0}
 .ck .mtune-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
-.ck .mtune-sec{margin-top:8px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
-.ck .mtune-in{background:var(--input-bg);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:13px}
-.ck .mtune-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 0}
+.ck .mtune-words{display:flex;flex-direction:column;gap:6px}
+.ck .mtune-in{background:var(--input-bg);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12.5px}
+.ck .mtune-grp{display:flex;flex-direction:column;gap:2px;padding-top:8px;border-top:1px solid var(--line)}
+.ck .mtune-sec{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
+.ck .mtune-colors{display:flex;gap:12px;margin-bottom:4px}
+.ck .mtune-color{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--mut);cursor:pointer}
+.ck .mtune-color input{width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:50%;overflow:hidden;background:none;cursor:pointer}
+.ck .mtune-color input::-webkit-color-swatch-wrapper{padding:0}
+.ck .mtune-color input::-webkit-color-swatch{border:0;border-radius:50%}
+.ck .mtune-color input::-moz-color-swatch{border:0;border-radius:50%}
+.ck .mtune-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px}
 .ck .mtune-row>span:first-child{color:var(--tx)}
-.ck .mtune-row input[type=color]{width:36px;height:24px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
-.ck .mtune-row select{background:var(--input-bg);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12.5px}
-.ck .mtune-num{display:flex;align-items:center;gap:6px}
-.ck .mtune-num input{width:120px}
-.ck .mtune-num output{font-size:12px;color:var(--mut);min-width:30px;text-align:right}
-.ck .mtune-act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.ck .mtune-row select{width:auto;max-width:170px;background:var(--input-bg);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-size:12px}
+.ck .mtune-slider{display:grid;grid-template-columns:92px 1fr 40px}
+.ck .mtune-slider input[type=range]{width:100%;height:3px;accent-color:var(--acc)}
+.ck .mtune-slider output{font-size:11.5px;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}
+.ck .mtune-sw{width:30px;height:17px;accent-color:var(--acc);cursor:pointer}
+.ck .mtune-i{margin-left:5px;color:var(--mut);cursor:help;font-size:11px}
+.ck .mtune-warn{font-size:11.5px;color:var(--gold);background:var(--gold-bg);border-radius:6px;padding:5px 8px}
+.ck .mtune-act{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .ck .mini.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
-@media (max-width:700px){.ck .mtune{grid-template-columns:1fr}.ck .mtune-player{max-width:240px;justify-self:center;width:100%}}
-.ck .mtune-note{padding:6px 8px;border-radius:6px;background:var(--hover);line-height:1.45}
+@media (max-width:700px){.ck .mtune{grid-template-columns:1fr}.ck .mtune-player{max-width:130px;justify-self:center;width:100%;z-index:1}}

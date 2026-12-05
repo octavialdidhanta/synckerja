@@ -20,6 +20,7 @@ import {
   type MotionStatus,
   MOTION_ROLES,
 } from "./agentComponents";
+import { brandComponentStyles } from "../../../services/mcp/src/tools/render/gayaStyles";
 import { MotionStatusBadge } from "./ReferenceCards";
 import type { ManifestComponent } from "./tuning";
 
@@ -398,6 +399,7 @@ export function MotionBank({
   saving,
   onStandard,
   settings = {},
+  gaya,
   onTune,
   card,
 }: {
@@ -408,6 +410,8 @@ export function MotionBank({
   onStandard: (c: AgentComponent) => void;
   /** Tuned values per component (Gaya baku motion.settings). */
   settings?: MotionSettings;
+  /** Gaya baku blocks (field_key → body), for Atur's starting styles. */
+  gaya?: Record<string, string>;
   /** Save the tuning of a component and make it the standard of its role. */
   onTune?: (
     c: AgentComponent,
@@ -451,7 +455,11 @@ export function MotionBank({
       isStandard={Boolean(c.role && picks[c.role] === c.key)}
       saving={saving}
       onStandard={() => onStandard(c)}
-      onTune={c.role && onTune ? () => void openTune(c) : undefined}
+      onTune={
+        onTune && (c.role || brandComponentStyles(gaya ?? {}, c.key))
+          ? () => void openTune(c)
+          : undefined
+      }
       tuned={Boolean(settings[c.key] && Object.keys(settings[c.key]!).length)}
     />
   );
@@ -531,6 +539,7 @@ export function MotionBank({
             component={tune.c}
             entry={tune.entry}
             tuning={settings[tune.c.key]}
+            brand={brandComponentStyles(gaya ?? {}, tune.c.key)}
             isStandard={Boolean(
               tune.c.role && picks[tune.c.role] === tune.c.key,
             )}

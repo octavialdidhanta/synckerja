@@ -79,6 +79,10 @@ export function ReferenceTab({ headLeft }: Props) {
   )?.body;
   const motionPicks = parseMotionPicks(motionRaw);
   const motionSettings = parseMotionSettings(motionRaw);
+  // Gaya baku as the render draft reads it (field_key → body): Atur starts from what the draft would draw.
+  const gayaBlocks = Object.fromEntries(
+    (style.data ?? []).map((s) => [s.field_key, s.body ?? ""]),
+  );
   const pinnedTone = parseToneBody(
     style.data?.find((s) => s.field_key === "tone")?.body ?? "",
   );
@@ -328,20 +332,21 @@ export function ReferenceTab({ headLeft }: Props) {
     c: AgentComponent,
     tuning: Record<string, StyleTuning>,
   ): Promise<boolean> => {
-    if (!c.role) return false;
-    const role = MOTION_ROLES.find((x) => x.role === c.role)!;
+    const role = c.role ? MOTION_ROLES.find((x) => x.role === c.role)! : null;
     try {
       const res = await saveStyle(
         MOTION_STYLE_KEY,
-        motionBody(
-          { ...motionPicks, [c.role]: c.key },
-          { ...motionSettings, [c.key]: tuning },
-        ),
+        motionBody(c.role ? { ...motionPicks, [c.role]: c.key } : motionPicks, {
+          ...motionSettings,
+          [c.key]: tuning,
+        }),
       );
       flash(
-        res === "saved"
-          ? `Setelan ${c.label} disimpan dan jadi standar ${role.label}. Video berikutnya otomatis pakai ini.`
-          : "Motion standar barusan diubah di tempat lain. Udah dimuat ulang, buka Atur lagi.",
+        res !== "saved"
+          ? "Motion standar barusan diubah di tempat lain. Udah dimuat ulang, buka Atur lagi."
+          : role
+            ? `Setelan ${c.label} disimpan dan jadi standar ${role.label}. Video berikutnya otomatis pakai ini.`
+            : `Setelan ${c.label} disimpan. Video berikutnya otomatis pakai ini.`,
       );
       return res === "saved";
     } catch {
@@ -555,6 +560,7 @@ export function ReferenceTab({ headLeft }: Props) {
               saving={styleSaving}
               onStandard={(c) => void makeComponentStandard(c)}
               settings={motionSettings}
+              gaya={gayaBlocks}
               onTune={tuneComponent}
               card={(r, x) => motionCard(r, x, true)}
             />

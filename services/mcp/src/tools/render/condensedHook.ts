@@ -6,18 +6,13 @@
  * CONDENSED_LOOK must stay equal to the hook_condensed_blur preview in synckerja-agent src/previews/components.ts
  * (public/agent-previews/manifest.json carries its styles; condensedHook.test.ts compares them).
  */
+import { CONDENSED_LOOK } from "./gayaStyles";
 import type { RenderSpecV1 } from "./renderSpec";
 
 type Style = RenderSpecV1["styles"][string];
 type Text = RenderSpecV1["texts"][number];
 
-export const CONDENSED_LOOK = {
-  /** stroke_width: hollow letters show the whole outline (AgentReel draws 2× it); 0.01 ≈ 2.5 px at size 22. */
-  top: { size: 22, font: "anton", color: "#FFFFFF", hollow: true, stroke_width: 0.01, y: 0.58 },
-  main: { size: 46, font: "anton", y: 0.36 },
-  /** seconds the main line starts after the top line */
-  stagger: 0.1,
-} as const;
+export { CONDENSED_LOOK };
 
 /** Anton advance widths in em for ASCII 32..126 (assets/fonts/Anton-Regular.ttf, hmtx / unitsPerEm). */
 const ANTON_ASCII_EM = [

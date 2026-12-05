@@ -184,3 +184,34 @@ describe("Di belakang orang per line (Hook condensed)", () => {
     for (const st of Object.values(spec.styles)) expect(st).not.toHaveProperty("behind");
   });
 });
+
+describe("Atur on automatic labels and Office's starting styles", () => {
+  it("menu, info and judul labels take the brand's Atur settings on top of Gaya teks", () => {
+    const { spec } = buildDraftSpec(
+      {
+        ...base,
+        texts: [
+          { text: "Sate Kambing", start: 0.5, end: 3, style: "menu" },
+          { text: "Best seller", start: 0.5, end: 3, style: "info" },
+        ],
+      },
+      {
+        teks: `${teks}\n- Label nama menu: kotak maroon #7A181E, teks putih`,
+        motion: JSON.stringify({ settings: { menu_label: { menu: { bg: "#123456", size: 12 } }, label_info: { info: { color: "#FFD640" } } } }),
+      },
+    );
+    expect(spec.styles.menu).toMatchObject({ bg: "#123456", size: 12, color: "#FFFFFF" });
+    expect(spec.styles.info).toMatchObject({ color: "#FFD640" });
+  });
+
+  it("brandComponentStyles gives Office the draft's own starting styles", async () => {
+    const { brandComponentStyles } = await import("../src/tools/render/gayaStyles");
+    const { defaultRenderStyles, menuLabelStyle } = await import("../src/tools/render/draft");
+    const gaya = { teks: `${teks}\n- Label nama menu: kotak maroon #7A181E` };
+    expect(brandComponentStyles(gaya, "hook_pop")).toEqual({ hook: defaultRenderStyles(gaya).hook });
+    expect(brandComponentStyles(gaya, "menu_label")).toEqual({ menu: menuLabelStyle(gaya) });
+    expect(brandComponentStyles(gaya, "behind_person")!.big).not.toHaveProperty("stroke");
+    expect(brandComponentStyles(gaya, "hook_condensed_blur")!.hook).toMatchObject({ font: "anton", color: "#FFD640", size: 46 });
+    expect(brandComponentStyles(gaya, "teks_fade")).toBeNull();
+  });
+});
